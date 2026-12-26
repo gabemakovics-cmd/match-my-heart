@@ -1,11 +1,21 @@
+let _scorePunchScheduled = false;
 function addScore(amount, sourceIdx = null) {
     if (amount <= 0) return;
     score += amount;
     if (typeof scoreDisplay !== 'undefined' && scoreDisplay) {
-        scoreDisplay.innerHTML = score;
-        scoreDisplay.classList.remove('score-punch');
-        void scoreDisplay.offsetWidth;
-        scoreDisplay.classList.add('score-punch');
+        scoreDisplay.textContent = score;
+        if (!_scorePunchScheduled) {
+            _scorePunchScheduled = true;
+            requestAnimationFrame(() => {
+                _scorePunchScheduled = false;
+                if (typeof scoreDisplay.animate === 'function') {
+                    scoreDisplay.animate(
+                        [{ transform: 'scale(1)' }, { transform: 'scale(1.25)' }, { transform: 'scale(1)' }],
+                        { duration: 180, easing: 'ease-out' }
+                    );
+                }
+            });
+        }
     }
     if (sourceIdx !== null && typeof spawnFloatingScore === 'function') {
         spawnFloatingScore(sourceIdx, amount);
@@ -245,8 +255,7 @@ function checkMatches() {
         powerupsToCreate.forEach(p => { 
             if (squares[p.index]) {
                 squares[p.index].innerHTML = p.html; 
-                damageLayer(p.index); // Csak az üveget sebezzük
-		addScore(SCORE_VALUES.GLASS_BREAK)
+                damageLayer(p.index); // Csak az üveget sebezzük (pontot a damageLayer ad, ha tényleg volt üveg)
             }
         });
 
@@ -275,7 +284,7 @@ function checkMatches() {
                     if (typeof scheduleBoardStep === 'function') scheduleBoardStep();
                 }
             }
-        }, 250);
+        }, 175);
     } else {
         if (activeProcesses <= 0) {
             if (typeof cascadeCombo !== 'undefined') cascadeCombo = 0;
@@ -342,63 +351,46 @@ function moveDown() {
 
     if (!moved) return false;
 
-    // --- ANIMÁCIÓ VÉGREHAJTÁSA (Batch reflow + dinamikus távolság/pattanás) ---
+    // --- ANIMÁCIÓ VÉGREHAJTÁSA (WAAPI: zéró reflow, gravitációs gyorsulás + puha landolás) ---
     activeProcesses++;
     gameState = 'BUSY';
 
-    let maxDuration = 260;
-
-    drops.forEach(drop => {
-        let elem = squares[drop.toIdx];
+    const anims = [];
+    const animateDrop = (elem, distCells, col) => {
         elem.classList.add('falling');
-        elem.style.transition = 'none';
-        elem.style.transform = `translate3d(0, -${drop.dropBy * cellSize}px, 0)`;
-    });
+        const startY = -(distCells * cellSize);
+        const dur = Math.min(370, 145 + distCells * 32);
+        const delay = col * 8;
 
+        if (typeof elem.animate === 'function') {
+            const anim = elem.animate(
+                [
+                    { transform: `translate3d(0, ${startY}px, 0) scale(0.97, 1.04)`, offset: 0, easing: 'cubic-bezier(0.32, 0.04, 0.58, 1)' },
+                    { transform: 'translate3d(0, 2px, 0) scale(1.04, 0.94)', offset: 0.84, easing: 'ease-out' },
+                    { transform: 'translate3d(0, -1px, 0) scale(0.99, 1.01)', offset: 0.94, easing: 'ease-in-out' },
+                    { transform: 'translate3d(0, 0, 0) scale(1, 1)', offset: 1 }
+                ],
+                { duration: dur, delay, fill: 'backwards' }
+            );
+            anims.push(anim);
+            if (typeof activeFallAnims !== 'undefined') activeFallAnims.push(anim);
+        }
+    };
+
+    drops.forEach(drop => animateDrop(squares[drop.toIdx], drop.dropBy, drop.col));
     newCandies.forEach(candy => {
-        let elem = squares[candy.idx];
-        let dist = candy.dropBy + Math.floor(candy.idx / width) + 1;
-        elem.classList.add('falling');
-        elem.style.transition = 'none';
-        elem.style.transform = `translate3d(0, -${dist * cellSize}px, 0)`;
+        const dist = candy.dropBy + Math.floor(candy.idx / width) + 1;
+        animateDrop(squares[candy.idx], dist, candy.col);
     });
 
-    void grid.offsetWidth;
-
-    drops.forEach(drop => {
-        let elem = squares[drop.toIdx];
-        let dur = Math.min(420, 150 + drop.dropBy * 38);
-        let delay = drop.col * 12;
-        if (dur + delay > maxDuration) maxDuration = dur + delay;
-        elem.style.transition = `transform ${dur}ms cubic-bezier(0.22, 1.12, 0.36, 1) ${delay}ms`;
-        elem.style.transform = 'translate3d(0, 0, 0)';
-    });
-
-    newCandies.forEach(candy => {
-        let elem = squares[candy.idx];
-        let dist = candy.dropBy + Math.floor(candy.idx / width) + 1;
-        let dur = Math.min(460, 175 + dist * 34);
-        let delay = candy.col * 12;
-        if (dur + delay > maxDuration) maxDuration = dur + delay;
-        elem.style.transition = `transform ${dur}ms cubic-bezier(0.22, 1.12, 0.36, 1) ${delay}ms`;
-        elem.style.transform = 'translate3d(0, 0, 0)';
-    });
-
-    // 3. Takarítás az animáció végén
-    setGameTimeout(() => {
-        drops.forEach(drop => {
-            squares[drop.toIdx].style.transition = '';
-            squares[drop.toIdx].style.transform = '';
-            squares[drop.toIdx].classList.remove('falling');
-        });
-        newCandies.forEach(candy => {
-            squares[candy.idx].style.transition = '';
-            squares[candy.idx].style.transform = '';
-            squares[candy.idx].classList.remove('falling');
-        });
+    const finishFall = () => {
+        drops.forEach(drop => squares[drop.toIdx].classList.remove('falling'));
+        newCandies.forEach(candy => squares[candy.idx].classList.remove('falling'));
+        if (typeof activeFallAnims !== 'undefined') {
+            activeFallAnims = activeFallAnims.filter(a => !anims.includes(a));
+        }
 
         activeProcesses--;
-
         if (activeProcesses <= 0) {
             activeProcesses = 0;
             gameState = 'IDLE';
@@ -409,7 +401,13 @@ function moveDown() {
                 }
             }
         }
-    }, maxDuration + 25);
+    };
+
+    if (anims.length > 0) {
+        Promise.all(anims.map(a => a.finished.catch(() => {}))).then(finishFall);
+    } else {
+        setGameTimeout(finishFall, 260);
+    }
 
     return true;
 }

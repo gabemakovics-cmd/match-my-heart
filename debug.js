@@ -1,6 +1,16 @@
-// --- DEBUG MOD: Powerupok idézése teszteléshez ---
+// --- DEBUG MOD: Powerupok idézése teszteléshez (csak ?debug=1 vagy localStorage mmh_debug=1 esetén) ---
+const isDebugMode = (() => {
+    try {
+        return new URLSearchParams(window.location.search).get('debug') === '1'
+            || localStorage.getItem('mmh_debug') === '1';
+    } catch (e) {
+        return false;
+    }
+})();
+
 let hoveredSquareId = null;
 
+if (isDebugMode) {
 window.addEventListener('keydown', (e) => {
     if (hoveredSquareId === null) return;
 
@@ -30,3 +40,4 @@ window.addEventListener('keydown', (e) => {
         checkWinCondition();
     }
 });
+}

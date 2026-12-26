@@ -71,6 +71,9 @@ function executeBoosterEffect(idx) {
     switch (activeBooster) {
 
 case 'hammer':
+            gameState = 'BUSY';
+            activeProcesses++;
+
             // --- KALAPÁCS ÜTÉS ANIMÁCIÓ ---
             const effectsRectHammer = effectsLayer.getBoundingClientRect();
             const targetRectHammer = targetSq.getBoundingClientRect();
@@ -104,11 +107,24 @@ case 'hammer':
             used = true;
             // Itt a moveDown késleltetést kicsit nagyobbra vesszük a kalapács miatt
             setGameTimeout(() => {
-                 if (!moveDown()) checkMatches();
+                activeProcesses--;
+                if (activeProcesses <= 0) {
+                    activeProcesses = 0;
+                    gameState = 'IDLE';
+                    if (!moveDown()) {
+                        checkMatches();
+                        if (gameState === 'IDLE' && typeof scheduleBoardStep === 'function') {
+                            scheduleBoardStep();
+                        }
+                    }
+                }
             }, 600);
             break;
 
         case 'rowClear':
+            gameState = 'BUSY';
+            activeProcesses++;
+
             // --- SZÉLVIHAR (TORNÁDÓ HELYETT SUHANÓ FELHŐ) ---
 const effectsRect = effectsLayer.getBoundingClientRect();
 const targetRect = targetSq.getBoundingClientRect();
@@ -141,8 +157,18 @@ effectsLayer.appendChild(cloud);
             used = true;
 	    
             setGameTimeout(() => {
-                 if (!moveDown()) checkMatches();
-            }, 800);
+                activeProcesses--;
+                if (activeProcesses <= 0) {
+                    activeProcesses = 0;
+                    gameState = 'IDLE';
+                    if (!moveDown()) {
+                        checkMatches();
+                        if (gameState === 'IDLE' && typeof scheduleBoardStep === 'function') {
+                            scheduleBoardStep();
+                        }
+                    }
+                }
+            }, 850);
 
             break;
 
@@ -189,16 +215,16 @@ case 'colClear':
             // és csak utána engedjük el a zárolást és indítjuk a zuhanást.
             setGameTimeout(() => {
                 activeProcesses--;
-                if (!moveDown()) {
-                    // Ha nem kell semminek esnie, akkor felszabadítjuk a játékot
-                    if (activeProcesses <= 0) {
-                        activeProcesses = 0;
-                        gameState = 'IDLE';
+                if (activeProcesses <= 0) {
+                    activeProcesses = 0;
+                    gameState = 'IDLE';
+                    if (!moveDown()) {
                         checkMatches();
+                        if (gameState === 'IDLE' && typeof scheduleBoardStep === 'function') {
+                            scheduleBoardStep();
+                        }
                     }
                 }
-                // Ha a moveDown() true, akkor a zuhanás saját logikája fogja 
-                // majd visszaállítani a gameState-et IDLE-re, ha minden beért a helyére.
             }, 1000); 
 
             break;

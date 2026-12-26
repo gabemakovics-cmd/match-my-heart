@@ -607,10 +607,11 @@ function spawnGoalFlyer(idx, candy) {
         _activeGoalFlyerCount = Math.max(0, _activeGoalFlyerCount - 1);
         const freshTarget = goalContainer.querySelector(`img[src*="${src}"]`);
         const wrapper = freshTarget ? freshTarget.closest('.goal-bar-wrapper') : null;
-        if (wrapper) {
-            wrapper.classList.remove('goal-bar-hit');
-            void wrapper.offsetWidth;
-            wrapper.classList.add('goal-bar-hit');
+        if (wrapper && typeof wrapper.animate === 'function') {
+            wrapper.animate(
+                [{ transform: 'scale(1)' }, { transform: 'scale(1.1)' }, { transform: 'scale(1)' }],
+                { duration: 240, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+            );
         }
     }, 420);
 }
@@ -649,7 +650,8 @@ function popSquare(idx) {
 
     square.classList.add('pop-animation');
     damageLayer(idx);
-    updateGoalUI();
+    if (typeof scheduleGoalUIUpdate === 'function') scheduleGoalUIUpdate();
+    else updateGoalUI();
 
     checkWinCondition();
 
@@ -657,7 +659,7 @@ function popSquare(idx) {
         if (!square.classList.contains('wall')) square.innerHTML = '';
         square.classList.remove('pop-animation');
         square.classList.remove('wall-crumble');
-    }, 280);
+    }, 220);
     needsSaving = true;
 }
 

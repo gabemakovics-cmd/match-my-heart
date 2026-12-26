@@ -2,6 +2,8 @@
     let targetSquare = null;
     let selectedSquare = null;
     let startX = 0, startY = 0;
+    let dragCellSize = 45;
+    let dragMoveX = 0, dragMoveY = 0;
     let dragDirection = null;
 
 function clearSelectedSquare() {
@@ -17,7 +19,7 @@ function areAdjacent(idxA, idxB) {
     return (Math.abs(rA - rB) + Math.abs(cA - cB)) === 1;
 }
 
-function animateSwap(sqA, sqB, callback) {
+function animateSwap(sqA, sqB, callback, startOffsetX = 0, startOffsetY = 0) {
     const rA = Math.floor(parseInt(sqA.id) / width), cA = parseInt(sqA.id) % width;
     const rB = Math.floor(parseInt(sqB.id) / width), cB = parseInt(sqB.id) % width;
     const cellSize = sqA.getBoundingClientRect().width || 45;
@@ -27,39 +29,44 @@ function animateSwap(sqA, sqB, callback) {
     gameState = 'BUSY';
     activeProcesses++;
 
-    sqA.classList.remove('snap-back');
-    sqB.classList.remove('snap-back');
-    sqA.classList.add('swap-slide');
-    sqB.classList.add('swap-slide');
+    sqA.style.transform = '';
+    sqB.style.transform = '';
     sqA.style.zIndex = 100;
     sqB.style.zIndex = 50;
-    sqA.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
-    sqB.style.transform = `translate3d(${-dx}px, ${-dy}px, 0)`;
 
-    setGameTimeout(() => {
-        sqA.classList.remove('swap-slide');
-        sqB.classList.remove('swap-slide');
-        sqA.style.transition = 'none';
-        sqB.style.transition = 'none';
-        sqA.style.transform = '';
-        sqB.style.transform = '';
+    const cleanup = () => {
         sqA.style.zIndex = '';
         sqB.style.zIndex = '';
-        void grid.offsetWidth;
-        sqA.style.transition = '';
-        sqB.style.transition = '';
-
         activeProcesses--;
         if (activeProcesses <= 0) {
             activeProcesses = 0;
             gameState = 'IDLE';
         }
-
         callback();
-    }, 150);
+    };
+
+    if (typeof sqA.animate === 'function') {
+        const a1 = sqA.animate(
+            [
+                { transform: `translate3d(${startOffsetX}px, ${startOffsetY}px, 0) scale(1.04)` },
+                { transform: `translate3d(${dx}px, ${dy}px, 0) scale(1)` }
+            ],
+            { duration: 135, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+        );
+        const a2 = sqB.animate(
+            [
+                { transform: `translate3d(${-startOffsetX}px, ${-startOffsetY}px, 0) scale(1)` },
+                { transform: `translate3d(${-dx}px, ${-dy}px, 0) scale(1)` }
+            ],
+            { duration: 135, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+        );
+        Promise.all([a1.finished.catch(() => {}), a2.finished.catch(() => {})]).then(cleanup);
+    } else {
+        cleanup();
+    }
 }
 
-function executeAttemptedSwap(sqA, sqB) {
+function executeAttemptedSwap(sqA, sqB, startOffsetX = 0, startOffsetY = 0) {
     if (!sqA || !sqB) return;
     if (typeof cascadeCombo !== 'undefined') cascadeCombo = 0;
 
@@ -96,7 +103,7 @@ function executeAttemptedSwap(sqA, sqB) {
             sqB.innerHTML = '';
             triggerCombo(parseInt(sqB.id), typeA, typeB);
             if (typeof movesDisplay !== 'undefined') movesDisplay.innerHTML = movesLeft;
-        });
+        }, startOffsetX, startOffsetY);
         return;
     }
 
@@ -112,7 +119,7 @@ function executeAttemptedSwap(sqA, sqB) {
             if (isBColorBomb) triggerExplosion(parseInt(sqA.id), 'colorbomb', htmlA);
             else if (isBPowerup) triggerExplosion(parseInt(sqA.id), typeB);
             if (typeof movesDisplay !== 'undefined') movesDisplay.innerHTML = movesLeft;
-        });
+        }, startOffsetX, startOffsetY);
         return;
     }
 
@@ -131,7 +138,6 @@ function executeAttemptedSwap(sqA, sqB) {
             if (typeof movesDisplay !== 'undefined') movesDisplay.innerHTML = movesLeft;
             checkMatches();
         } else {
-            // Érvénytelen csere: vissza-csúszás + rázás
             if (typeof playSound === 'function') playSound('invalid');
             if (typeof triggerHaptic === 'function') triggerHaptic([12, 30, 12]);
             sqA.innerHTML = htmlA;
@@ -146,36 +152,43 @@ function executeAttemptedSwap(sqA, sqB) {
             gameState = 'BUSY';
             activeProcesses++;
 
-            sqA.style.transition = 'none';
-            sqB.style.transition = 'none';
-            sqA.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
-            sqB.style.transform = `translate3d(${-dx}px, ${-dy}px, 0)`;
-            void grid.offsetWidth;
-
-            sqA.classList.add('snap-back', 'wrong-swap');
-            sqB.classList.add('snap-back', 'wrong-swap');
-            sqA.style.transition = '';
-            sqB.style.transition = '';
-            sqA.style.transform = 'translate3d(0, 0, 0)';
-            sqB.style.transform = 'translate3d(0, 0, 0)';
-
-            setGameTimeout(() => {
-                sqA.classList.remove('snap-back', 'wrong-swap');
-                sqB.classList.remove('snap-back', 'wrong-swap');
-                sqA.style.transform = '';
-                sqB.style.transform = '';
+            const finishInvalid = () => {
+                sqA.classList.remove('wrong-swap');
+                sqB.classList.remove('wrong-swap');
                 activeProcesses--;
                 if (activeProcesses <= 0) {
                     activeProcesses = 0;
                     gameState = 'IDLE';
                 }
-            }, 240);
+            };
+
+            sqA.classList.add('wrong-swap');
+            sqB.classList.add('wrong-swap');
+            if (typeof sqA.animate === 'function') {
+                const b1 = sqA.animate(
+                    [
+                        { transform: `translate3d(${dx}px, ${dy}px, 0)` },
+                        { transform: 'translate3d(0, 0, 0)' }
+                    ],
+                    { duration: 190, easing: 'cubic-bezier(0.22, 1.15, 0.36, 1)' }
+                );
+                const b2 = sqB.animate(
+                    [
+                        { transform: `translate3d(${-dx}px, ${-dy}px, 0)` },
+                        { transform: 'translate3d(0, 0, 0)' }
+                    ],
+                    { duration: 190, easing: 'cubic-bezier(0.22, 1.15, 0.36, 1)' }
+                );
+                Promise.all([b1.finished.catch(() => {}), b2.finished.catch(() => {})]).then(finishInvalid);
+            } else {
+                setGameTimeout(finishInvalid, 190);
+            }
         }
-    });
+    }, startOffsetX, startOffsetY);
 }
 
 function handlePointerDown(e) {
-    if (gameState === 'LOCKED') return;
+    if (gameState === 'LOCKED' || gameState === 'BUSY' || isGamePaused || isPausedForWin) return;
 
     // --- BOOSTEREK: Azonnali elkapás minden cellatípusnál ---
     if (activeBooster) {
@@ -216,11 +229,14 @@ function handlePointerDown(e) {
     draggedSquare = this;
     startX = e.clientX;
     startY = e.clientY;
+    dragCellSize = draggedSquare.getBoundingClientRect().width || 45;
+    dragMoveX = 0;
+    dragMoveY = 0;
     dragDirection = null;
-    
+
     draggedSquare.classList.add('active-candy');
     draggedSquare.classList.remove('snap-back');
-    draggedSquare.style.transform = 'scale(1.05)';
+    draggedSquare.style.transform = 'translate3d(0, 0, 0) scale(1.06)';
     draggedSquare.setPointerCapture(e.pointerId);
 }
 
@@ -233,9 +249,7 @@ function handlePointerMove(e) {
 
     let diffX = e.clientX - startX;
     let diffY = e.clientY - startY;
-
-    // Lekérjük a cella aktuális méretét (telefonon ez már nem 70px lesz!)
-    let currentCellSize = draggedSquare.getBoundingClientRect().width;
+    let currentCellSize = dragCellSize;
 
     if (!dragDirection && (Math.abs(diffX) > 5 || Math.abs(diffY) > 5)) {
         if (Math.abs(diffX) > Math.abs(diffY)) dragDirection = 'x';
@@ -247,27 +261,22 @@ function handlePointerMove(e) {
     let moveX = 0, moveY = 0;
     let id = parseInt(draggedSquare.id);
 
-    // 1. Dinamikus határok beállítása a cella aktuális mérete alapján
     let minX = (id % width === 0) ? 0 : -currentCellSize;
     let maxX = (id % width === width - 1) ? 0 : currentCellSize;
     let minY = (id < width) ? 0 : -currentCellSize;
     let maxY = (id >= 56) ? 0 : currentCellSize;
 
-    // 2. FAL-ÜTKÖZÉS: Ha a szomszéd fal, lezárjuk az irányt
     if (maxX !== 0 && squares[id + 1] && squares[id + 1].classList.contains('wall')) maxX = 0;
     if (minX !== 0 && squares[id - 1] && squares[id - 1].classList.contains('wall')) minX = 0;
     if (maxY !== 0 && squares[id + width] && squares[id + width].classList.contains('wall')) maxY = 0;
     if (minY !== 0 && squares[id - width] && squares[id - width].classList.contains('wall')) minY = 0;
 
-    // 3. Mozgás kiszámítása
     if (dragDirection === 'x') moveX = Math.max(minX, Math.min(maxX, diffX));
     else if (dragDirection === 'y') moveY = Math.max(minY, Math.min(maxY, diffY));
 
-    // EXTRA KORLÁT: Ne engedjük a cellaméretnél tovább húzni
-    if (Math.abs(moveX) > currentCellSize) moveX = (moveX > 0 ? currentCellSize : -currentCellSize);
-    if (Math.abs(moveY) > currentCellSize) moveY = (moveY > 0 ? currentCellSize : -currentCellSize);
-
-    draggedSquare.style.transform = `translate(${moveX}px, ${moveY}px) scale(1.05)`;
+    dragMoveX = moveX;
+    dragMoveY = moveY;
+    draggedSquare.style.transform = `translate3d(${moveX}px, ${moveY}px, 0) scale(1.06)`;
     draggedSquare.style.zIndex = 100;
 
     if (targetSquare) {
@@ -276,7 +285,6 @@ function handlePointerMove(e) {
     }
     targetSquare = null;
 
-    // 4. Célpont meghatározása
     if (dragDirection === 'x') {
         if (moveX > 0 && id % width < width - 1) targetSquare = squares[id + 1];
         else if (moveX < 0 && id % width > 0) targetSquare = squares[id - 1];
@@ -285,16 +293,11 @@ function handlePointerMove(e) {
         else if (moveY < 0 && id >= width) targetSquare = squares[id - width];
     }
 
-    // 5. Célpont animálása (dinamikus mérettel)
     if (targetSquare) {
         targetSquare.style.zIndex = 50;
-        let targetMoveX = 0, targetMoveY = 0;
-
-        // A szomszéd pontosan ellentétesen mozogjon
-        if (dragDirection === 'x') targetMoveX = -moveX;
-        else if (dragDirection === 'y') targetMoveY = -moveY;
-
-        targetSquare.style.transform = `translate(${targetMoveX}px, ${targetMoveY}px)`;
+        let targetMoveX = (dragDirection === 'x') ? -moveX : 0;
+        let targetMoveY = (dragDirection === 'y') ? -moveY : 0;
+        targetSquare.style.transform = `translate3d(${targetMoveX}px, ${targetMoveY}px, 0)`;
     }
 }
 
@@ -305,20 +308,8 @@ function handlePointerUp(e) {
     draggedSquare.classList.remove('active-candy');
     try { draggedSquare.releasePointerCapture(e.pointerId); } catch (err) {}
 
-    let transformStr = draggedSquare.style.transform;
-    let draggedFarEnough = false;
-
-    let currentCellSize = draggedSquare.getBoundingClientRect().width;
-    let dragThreshold = currentCellSize * 0.42;
-
-    if (transformStr) {
-        let matches = transformStr.match(/translate\(([-\d.]+)px, ([-\d.]+)px\)/);
-        if (matches) {
-            if (Math.abs(parseFloat(matches[1])) > dragThreshold || Math.abs(parseFloat(matches[2])) > dragThreshold) {
-                draggedFarEnough = true;
-            }
-        }
-    }
+    let dragThreshold = dragCellSize * 0.42;
+    let draggedFarEnough = Math.abs(dragMoveX) > dragThreshold || Math.abs(dragMoveY) > dragThreshold;
 
     let draggedHTML = draggedSquare.innerHTML;
     let isDraggedHoriz = draggedHTML.includes('power-bg-h');
@@ -379,38 +370,59 @@ function handlePointerUp(e) {
         clearSelectedSquare();
         const sqA = draggedSquare;
         const sqB = targetSquare;
+        const ox = dragMoveX;
+        const oy = dragMoveY;
         clearDragVars();
-        executeAttemptedSwap(sqA, sqB);
+        executeAttemptedSwap(sqA, sqB, ox, oy);
         return;
     }
 
-    // 3. HA NEM VOLT ÉRVÉNYES HÚZÁS, VISSZAPATTAN
-    gameState = 'BUSY';
-    activeProcesses++;
-
-    draggedSquare.classList.add('snap-back');
-    if (targetSquare) targetSquare.classList.add('snap-back');
-    draggedSquare.style.transform = 'translate(0px, 0px)';
-    if (targetSquare) targetSquare.style.transform = 'translate(0px, 0px)';
+    // 3. HA NEM VOLT ÉRVÉNYES HÚZÁS, VISSZAPATTAN (WAAPI)
+    const sqA = draggedSquare;
+    const sqB = targetSquare;
+    const ox = dragMoveX;
+    const oy = dragMoveY;
+    clearDragVars();
 
     if (activeBooster === 'freeSwap') {
         cancelBooster();
         isNextSwapFree = false;
     }
 
-    setGameTimeout(() => {
-        if (draggedSquare) draggedSquare.classList.remove('snap-back');
-        if (targetSquare) targetSquare.classList.remove('snap-back');
-        resetTransforms();
-
-        activeProcesses--;
-        if (activeProcesses <= 0) {
-            activeProcesses = 0;
-            gameState = 'IDLE';
+    if (typeof sqA.animate === 'function' && (ox !== 0 || oy !== 0)) {
+        gameState = 'BUSY';
+        activeProcesses++;
+        sqA.style.transform = '';
+        if (sqB) sqB.style.transform = '';
+        const snapA = sqA.animate(
+            [{ transform: `translate3d(${ox}px, ${oy}px, 0) scale(1.04)` }, { transform: 'translate3d(0, 0, 0) scale(1)' }],
+            { duration: 175, easing: 'cubic-bezier(0.22, 1.15, 0.36, 1)' }
+        );
+        const snapProms = [snapA.finished.catch(() => {})];
+        if (sqB) {
+            const snapB = sqB.animate(
+                [{ transform: `translate3d(${-ox}px, ${-oy}px, 0)` }, { transform: 'translate3d(0, 0, 0)' }],
+                { duration: 175, easing: 'cubic-bezier(0.22, 1.15, 0.36, 1)' }
+            );
+            snapProms.push(snapB.finished.catch(() => {}));
         }
-
-        clearDragVars();
-    }, 200);
+        Promise.all(snapProms).then(() => {
+            sqA.style.zIndex = '';
+            if (sqB) sqB.style.zIndex = '';
+            activeProcesses--;
+            if (activeProcesses <= 0) {
+                activeProcesses = 0;
+                gameState = 'IDLE';
+            }
+        });
+    } else {
+        sqA.style.transform = '';
+        sqA.style.zIndex = '';
+        if (sqB) {
+            sqB.style.transform = '';
+            sqB.style.zIndex = '';
+        }
+    }
 }
 
     function resetTransforms() {
@@ -422,6 +434,8 @@ function handlePointerUp(e) {
         draggedSquare = null;
         targetSquare = null;
         dragDirection = null;
+        dragMoveX = 0;
+        dragMoveY = 0;
     }
 
 

@@ -38,7 +38,7 @@ function updateMainMenuUI() {
         timerEl.classList.remove('hidden');
         let now = Date.now();
         let timePassed = now - lastHeartTime;
-        let timeLeft = HEART_REGEN_TIME - timePassed;
+        let timeLeft = Math.max(0, HEART_REGEN_TIME - timePassed);
         
         let minutes = Math.floor(timeLeft / 60000);
         let seconds = Math.floor((timeLeft % 60000) / 1000);
@@ -64,9 +64,12 @@ function updateMainMenuUI() {
 // Ezt az időzítőt indítsd el a játék elején (DOMContentLoaded):
 setInterval(() => {
     checkHeartRegen();
-    // Csak akkor frissítjük a UI-t, ha épp a főmenüben vagyunk!
+    // Csak akkor frissítjük a UI-t, ha épp a főmenüben vagy a boltban vagyunk!
     if (!document.getElementById('main-menu').classList.contains('hidden')) {
         updateMainMenuUI();
+    }
+    if (shopOverlay && !shopOverlay.classList.contains('hidden')) {
+        updateShopUI();
     }
 }, 1000);
 
@@ -89,7 +92,7 @@ if (btnPlay) {
         if (hearts > 0) {
             triggerPreLevelSplash(selectedLevelToPlay);
         } else {
-            alert("Nincs elég szíved! Várj vagy vegyél a boltban.");
+            openNoHeartsModal("Várj, amíg visszatöltődik, vagy szerezz újat a boltban!");
         }
     };
 }
@@ -277,9 +280,16 @@ function selectLevel(levelNum, btnElement) {
 // --- SHOP FUNKCIÓK ---
 
 function updateShopUI() {
-    // 1. Egyenleg frissítése
+    // 1. Egyenleg és szívek frissítése
     const starVal = document.getElementById('shop-stars-value');
     if (starVal) starVal.innerHTML = starCurrency;
+
+    const heartsVal = document.getElementById('shop-hearts-value');
+    const maxHearts = getMaxHearts();
+    if (heartsVal) heartsVal.textContent = `${hearts} / ${maxHearts}`;
+
+    const heartsPill = document.getElementById('shop-hearts-pill');
+    if (heartsPill) heartsPill.classList.toggle('limit-active', maxHearts === 8);
 
     // 2. Szív gombok kezelése (A korábbi kódod marad, de letisztítva)
     updateHeartButtons();
@@ -324,6 +334,7 @@ function updateHeartButtons() {
         const canBuy = starCurrency >= SHOP_PRICES.FULL_REFILL && hearts < getMaxHearts();
         btnRefill.classList.toggle('disabled', !canBuy);
         btnRefill.disabled = !canBuy;
+        btnRefill.innerHTML = (hearts >= getMaxHearts()) ? "TELE" : `${SHOP_PRICES.FULL_REFILL} ${renderIconImg('star', 'inline-star-img', 'csillag')}`;
     }
 
     const btnLimit = document.getElementById('btn-buy-limit');
@@ -386,14 +397,83 @@ function buyItem(type) {
         updateMainMenuUI();
         if (typeof playSound === 'function') playSound('buy');
         if (typeof triggerHaptic === 'function') triggerHaptic(15);
+
+        const pulseEl = (el) => {
+            if (!el) return;
+            el.classList.remove('shop-buy-pop');
+            void el.offsetWidth;
+            el.classList.add('shop-buy-pop');
+        };
+        pulseEl(document.querySelector(`.shop-item[data-shop-item="${type}"]`));
+        pulseEl(document.getElementById('shop-stars-pill'));
+        if (type === 'heart' || type === 'refill' || type === 'limit') {
+            pulseEl(document.getElementById('shop-hearts-pill'));
+        }
         console.log(`Sikeres vásárlás: ${type}. Jelenleg: ${boosters[type] || hearts}`);
     }
 }
 
 
+// --- NINCS ELÉG SZÍV MODAL ---
+function openNoHeartsModal(message) {
+    const modal = document.getElementById('no-hearts-screen');
+    const msgEl = document.getElementById('no-hearts-message');
+    if (msgEl && message) msgEl.textContent = message;
+
+    if (typeof playSound === 'function') playSound('invalid');
+    if (typeof triggerHaptic === 'function') triggerHaptic(12);
+
+    if (modal) {
+        if (typeof openOverlay === 'function') openOverlay(modal);
+        else modal.classList.remove('hidden');
+    }
+}
+
+function closeNoHeartsModal(openShopAfter = false) {
+    const modal = document.getElementById('no-hearts-screen');
+    const finish = () => {
+        if (openShopAfter && typeof openShop === 'function') {
+            openShop();
+            const livesTab = document.querySelector('.shop-tab[data-tab="lives"]');
+            if (livesTab) livesTab.click();
+        }
+    };
+
+    if (modal && typeof closeOverlay === 'function') {
+        closeOverlay(modal, finish);
+    } else {
+        if (modal) modal.classList.add('hidden');
+        finish();
+    }
+}
+
+const btnNoHeartsClose = document.getElementById('btn-no-hearts-close');
+if (btnNoHeartsClose) {
+    btnNoHeartsClose.onclick = () => {
+        if (typeof playSound === 'function') playSound('tap');
+        closeNoHeartsModal(false);
+    };
+}
+
+const btnNoHeartsShop = document.getElementById('btn-no-hearts-shop');
+if (btnNoHeartsShop) {
+    btnNoHeartsShop.onclick = () => {
+        if (typeof playSound === 'function') playSound('tap');
+        closeNoHeartsModal(true);
+    };
+}
+
+const noHeartsOverlayEl = document.getElementById('no-hearts-screen');
+if (noHeartsOverlayEl) {
+    noHeartsOverlayEl.addEventListener('click', (e) => {
+        if (e.target === noHeartsOverlayEl) closeNoHeartsModal(false);
+    });
+}
+
 // --- KÉPERNYŐVÁLTÓ FUNKCIÓ ---
 function showScreen(screenElement) {
-    [loadingScreen, startScreen, mainMenu, gameScreen, galleryScreen, shopOverlay, winScreen, confirmScreen, gameOverScreen, successOverlay, skipOverlay].forEach(s => {
+    const noHeartsScreen = document.getElementById('no-hearts-screen');
+    [loadingScreen, startScreen, mainMenu, gameScreen, galleryScreen, shopOverlay, winScreen, confirmScreen, noHeartsScreen, gameOverScreen, successOverlay, skipOverlay].forEach(s => {
         if (s && s !== screenElement) {
             clearTimeout(s._closeTimer);
             s.classList.add('hidden');
@@ -504,9 +584,9 @@ if (btnGameOverRestart) {
                 triggerPreLevelSplash(currentLevel);
             });
         } else {
-            alert("Nincs elég szíved az újrakezdéshez!");
             closeOverlay(gameOverScreen, () => {
                 transitionToMainMenu();
+                openNoHeartsModal("Nincs elég szíved az újrakezdéshez!");
             });
         }
     });
@@ -535,9 +615,9 @@ if (btnRestartFromWin) {
                 triggerPreLevelSplash(currentLevel);
             });
         } else {
-            alert("Nincs elég szíved az újrakezdéshez!");
             closeOverlay(winScreen, () => {
                 transitionToMainMenu();
+                openNoHeartsModal("Nincs elég szíved az újrakezdéshez!");
             });
         }
     };
@@ -687,54 +767,66 @@ function startLevel(level, isQuiet = false) {
     startGame(isResuming);
 }
 
+let _goalUiRafPending = false;
+function scheduleGoalUIUpdate() {
+    if (_goalUiRafPending) return;
+    _goalUiRafPending = true;
+    requestAnimationFrame(() => {
+        _goalUiRafPending = false;
+        updateGoalUI();
+    });
+}
+
 function updateGoalUI() {
     const container = document.getElementById('goal-container');
     if (!container) return;
-    container.innerHTML = ''; 
-    
-// --- ÚJ RÉSZ: Pontszám sáv frissítése ---
+
     let config = levelsConfig[currentLevel - 1];
-    if (config && config.starThresholds) {
-        const maxScore = config.starThresholds[2] * 1.1; 
+    if (!config) return;
+
+    if (config.starThresholds) {
+        const maxScore = config.starThresholds[2] * 1.1;
         let percent = Math.min(100, (score / maxScore) * 100);
-        
+
         const scoreFill = document.getElementById('score-fill');
         const scoreText = document.getElementById('score-text');
-        
-        if (scoreFill) scoreFill.style.width = percent + '%';
-        if (scoreText) scoreText.innerHTML = score;
 
-        // Csillagok aktiválása
+        if (scoreFill) scoreFill.style.width = percent + '%';
+        if (scoreText) scoreText.textContent = score;
+
         if (score >= config.starThresholds[0]) document.getElementById('star-marker-1').classList.add('active');
         if (score >= config.starThresholds[1]) document.getElementById('star-marker-2').classList.add('active');
         if (score >= config.starThresholds[2]) document.getElementById('star-marker-3').classList.add('active');
     }
-    
+
     let totalWalls = config.walls ? config.walls.length : 0;
     let totalGlass = 0;
     if (config.glassLayout) {
         config.glassLayout.forEach(row => {
-            for(let char of row) totalGlass += parseInt(char);
+            for (let char of row) totalGlass += parseInt(char);
         });
     }
 
-    config.goals.forEach(goal => {
-        let iconHTML = '';
+    const levelKey = `${currentLevel}:${config.goals.length}`;
+    const canReuse = container.dataset.levelKey === levelKey && container.children.length === config.goals.length;
+    if (!canReuse) {
+        container.innerHTML = '';
+        container.dataset.levelKey = levelKey;
+    }
+
+    config.goals.forEach((goal, idx) => {
         let current = 0;
         let max = 1;
 
         if (goal.type === 'glass') {
-            iconHTML = renderGoalIconHTML(goal, 'hud-goal-img');
             max = totalGlass;
             let remaining = layerHealth.reduce((a, b) => a + b, 0);
             current = max - remaining;
         } else if (goal.type === 'wall') {
-            iconHTML = renderGoalIconHTML(goal, 'hud-goal-img');
             max = totalWalls;
             let remaining = squares.filter(sq => sq.classList.contains('wall')).length;
             current = max - remaining;
         } else if (goal.type === 'collect') {
-            iconHTML = renderGoalIconHTML(goal, 'hud-goal-img');
             max = goal.amount;
             current = collectedItems[goal.target] || 0;
         }
@@ -742,21 +834,28 @@ function updateGoalUI() {
         let isDone = current >= max;
         let percent = Math.min(100, (current / max) * 100);
         if (isNaN(percent) || max === 0) percent = 100;
+        const label = isDone ? '✔' : `${Math.min(current, max)} / ${max}`;
 
-        const barWrapper = document.createElement('div');
-        // Ha kész, hozzáadunk egy extra osztályt a színezéshez
-        barWrapper.className = `goal-bar-wrapper ${isDone ? 'goal-completed' : ''}`;
-        
-        barWrapper.innerHTML = `
-            <div class="goal-emoji">${iconHTML}</div>
-            <div class="goal-progress-bg">
-                <div class="goal-progress-fill" style="width: ${percent}%"></div>
-                <div class="goal-progress-text">
-                    ${isDone ? '✔' : `${Math.min(current, max)} / ${max}`}
+        if (canReuse) {
+            const barWrapper = container.children[idx];
+            barWrapper.classList.toggle('goal-completed', isDone);
+            const fillEl = barWrapper.querySelector('.goal-progress-fill');
+            const textEl = barWrapper.querySelector('.goal-progress-text');
+            if (fillEl) fillEl.style.width = `${percent}%`;
+            if (textEl && textEl.textContent !== label) textEl.textContent = label;
+        } else {
+            const iconHTML = renderGoalIconHTML(goal, 'hud-goal-img');
+            const barWrapper = document.createElement('div');
+            barWrapper.className = `goal-bar-wrapper ${isDone ? 'goal-completed' : ''}`;
+            barWrapper.innerHTML = `
+                <div class="goal-emoji">${iconHTML}</div>
+                <div class="goal-progress-bg">
+                    <div class="goal-progress-fill" style="width: ${percent}%"></div>
+                    <div class="goal-progress-text">${label}</div>
                 </div>
-            </div>
-        `;
-        container.appendChild(barWrapper);
+            `;
+            container.appendChild(barWrapper);
+        }
     });
 }
 
@@ -782,16 +881,26 @@ function loadGallery() {
     
     galleryContainer.innerHTML = ''; 
 
-    // Megnézzük, hány pályát teljesítettél már
-    let completedLevels = Math.min(unlockedLevel - 1, levelsConfig.length);
+    // A userProgress az elsődleges igazságforrás; régi mentésnél visszaesünk az unlockedLevel-re
+    const hasStarredProgress = Object.values(userProgress || {}).some(p => p && p.stars > 0);
+    const completedLevelNums = [];
 
-    if (completedLevels <= 0) {
+    levelsConfig.forEach((_, idx) => {
+        const levelNum = idx + 1;
+        const levelData = userProgress[levelNum];
+        const isDone = hasStarredProgress
+            ? Boolean(levelData && levelData.stars > 0)
+            : levelNum < unlockedLevel;
+        if (isDone) completedLevelNums.push(levelNum);
+    });
+
+    if (completedLevelNums.length === 0) {
         galleryContainer.innerHTML = `<div class="gallery-empty-card modal-card"><img class="gallery-empty-heart" src="assets/hearts/heart-pink.png" alt="" draggable="false"><p>Még nincsenek emlékeid.<br>Teljesítsd az első pályát!</p></div>`;
         return;
     }
 
-    for (let i = 0; i < completedLevels; i++) {
-        let levelNum = i + 1;
+    completedLevelNums.forEach((levelNum) => {
+        let i = levelNum - 1;
         let isThreeStars = userProgress[levelNum] && userProgress[levelNum].stars === 3;
 
         let card = document.createElement('div');
@@ -830,7 +939,7 @@ function loadGallery() {
         });
 
         galleryContainer.appendChild(card);
-    }
+    });
 }
 
 // --- LIGHTBOX BEZÁRÁSA ---

@@ -60,6 +60,8 @@ const UI_ICONS = {
     freeSwap: 'assets/icons/freeswap.png',
     shuffle: 'assets/icons/shuffle.png',
     lifeHeart: 'assets/icons/life-heart.png',
+    heartRefill: 'assets/icons/heart-refill.png',
+    heartLimit: 'assets/icons/heart-limit.png',
     star: 'assets/icons/star.png'
 };
 
@@ -291,8 +293,15 @@ document.addEventListener('visibilitychange', () => {
 // --- SHOP INICIALIZÁLÁS (Csak egyszer fusson le!) ---
 document.querySelectorAll('.shop-tab').forEach(tab => {
     tab.onclick = () => {
-        document.querySelectorAll('.shop-tab').forEach(t => t.classList.remove('active'));
+        if (tab.classList.contains('active')) return;
+        playSound('tap');
+        triggerHaptic(6);
+        document.querySelectorAll('.shop-tab').forEach(t => {
+            t.classList.remove('active');
+            t.setAttribute('aria-selected', 'false');
+        });
         tab.classList.add('active');
+        tab.setAttribute('aria-selected', 'true');
         
         const target = tab.dataset.tab;
         document.getElementById('shop-tab-lives').classList.add('hidden');

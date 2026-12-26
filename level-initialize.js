@@ -15,24 +15,32 @@ function setGameTimeout(callback, delay) {
     return timer;
 }
 
+let activeFallAnims = [];
+
 function pauseGame() {
     isGamePaused = true;
-    const grid = document.querySelector('.grid'); 
+    const grid = document.querySelector('.grid');
     if (grid) grid.classList.add('game-paused');
-    
-    // --- ÚJ: Az effektek rétegét is megfagyasztjuk ---
+
     const effects = document.getElementById('effects-layer');
     if (effects) effects.classList.add('game-paused');
+
+    activeFallAnims.forEach(a => {
+        try { if (a.playState === 'running') a.pause(); } catch (e) {}
+    });
 }
 
 function resumeGame() {
     isGamePaused = false;
     const grid = document.querySelector('.grid');
     if (grid) grid.classList.remove('game-paused');
-    
-    // --- ÚJ: Az effektek rétegét is elindítjuk ---
+
     const effects = document.getElementById('effects-layer');
     if (effects) effects.classList.remove('game-paused');
+
+    activeFallAnims.forEach(a => {
+        try { if (a.playState === 'paused') a.play(); } catch (e) {}
+    });
 }
 
 
@@ -258,6 +266,10 @@ function damageLayer(idx) {
 
         if (layerHealth[idx] === 1) {
             glassTile.classList.add('glass-1');
+        }
+
+        if (typeof addScore === 'function' && typeof SCORE_VALUES !== 'undefined') {
+            addScore(SCORE_VALUES.GLASS_BREAK);
         }
 
         if (typeof spawnPopParticles === 'function') {

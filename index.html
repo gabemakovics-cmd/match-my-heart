@@ -111,23 +111,36 @@
 
 <div id="shop-overlay" class="screen hidden overlay">
     <div class="shop-container modal-card">
-        <div class="shop-header">
-            <h2>Varázs Bolt</h2>
-            <button id="btn-close-shop" class="close-btn">✖</button>
+        <img class="shop-banner-img" src="assets/ui/banner-bolt.png" alt="Varázs Bolt" draggable="false">
+        <button id="btn-close-shop" class="img-ui-btn shop-close-img-btn" aria-label="Bezárás">
+            <img src="assets/ui/btn-close.png" alt="Bezárás" draggable="false">
+        </button>
+
+        <div class="shop-status-row">
+            <div class="stat-box shop-stat-pill shop-hearts-pill" id="shop-hearts-pill">
+                <span class="stat-icon"><img class="ui-icon-img stat-icon-img" src="assets/icons/life-heart.png" alt="Szívek" draggable="false"></span>
+                <span id="shop-hearts-value">5 / 5</span>
+            </div>
+            <div class="stat-box shop-stat-pill shop-stars-pill" id="shop-stars-pill">
+                <span class="stat-icon"><img class="ui-icon-img stat-icon-img" src="assets/icons/star.png" alt="Csillagok" draggable="false"></span>
+                <span id="shop-stars-value">0</span>
+            </div>
         </div>
 
-        <div class="shop-tabs">
-            <button class="shop-tab active" data-tab="lives">Szívek</button>
-            <button class="shop-tab" data-tab="boosters">Segítségek</button>
-        </div>
-
-        <div class="shop-balance-display">
-            Egyenleg: <span id="shop-stars-value">0</span> <img class="ui-icon-img inline-star-img" src="assets/icons/star.png" alt="csillag" draggable="false">
+        <div class="shop-tabs" role="tablist">
+            <button class="shop-tab active" data-tab="lives" role="tab" aria-selected="true">
+                <img class="ui-icon-img shop-tab-icon" src="assets/icons/life-heart.png" alt="" draggable="false">
+                <span>Szívek</span>
+            </button>
+            <button class="shop-tab" data-tab="boosters" role="tab" aria-selected="false">
+                <img class="ui-icon-img shop-tab-icon" src="assets/icons/hammer.png" alt="" draggable="false">
+                <span>Segítségek</span>
+            </button>
         </div>
 
         <div id="shop-tab-lives" class="shop-content-group">
             <div class="shop-items-grid">
-                <div class="shop-item">
+                <div class="shop-item" data-shop-item="heart">
                     <div class="item-icon"><img class="ui-icon-img shop-item-img" src="assets/icons/life-heart.png" alt="Szív" draggable="false"></div>
                     <div class="item-details">
                         <h3>+1 Szív</h3>
@@ -135,16 +148,16 @@
                     </div>
                     <button id="btn-buy-heart" class="buy-btn" onclick="buyItem('heart')">5 <img class="ui-icon-img inline-star-img" src="assets/icons/star.png" alt="csillag" draggable="false"></button>
                 </div>
-                <div class="shop-item">
-                    <div class="item-icon"><img class="ui-icon-img shop-item-img" src="assets/icons/life-heart.png" alt="Tele szív" draggable="false"></div>
+                <div class="shop-item" data-shop-item="refill">
+                    <div class="item-icon"><img class="ui-icon-img shop-item-img" src="assets/icons/heart-refill.png" alt="Tele szív" draggable="false"></div>
                     <div class="item-details">
                         <h3>Tele Szív</h3>
                         <p>Maxra töltés</p>
                     </div>
                     <button id="btn-buy-refill" class="buy-btn" onclick="buyItem('refill')">20 <img class="ui-icon-img inline-star-img" src="assets/icons/star.png" alt="csillag" draggable="false"></button>
                 </div>
-                <div class="shop-item premium-item">
-                    <div class="item-icon"><img class="ui-icon-img shop-item-img" src="assets/icons/life-heart.png" alt="Limit 8" draggable="false"></div>
+                <div class="shop-item premium-item" data-shop-item="limit">
+                    <div class="item-icon"><img class="ui-icon-img shop-item-img" src="assets/icons/heart-limit.png" alt="Limit 8" draggable="false"></div>
                     <div class="item-details">
                         <h3>Limit: 8</h3>
                         <p>1 óráig tart</p>
@@ -156,47 +169,47 @@
 
         <div id="shop-tab-boosters" class="shop-content-group hidden">
             <div class="shop-items-grid">
-                <div class="shop-item">
+                <div class="shop-item" data-shop-item="hammer">
                     <div class="item-icon"><img class="ui-icon-img shop-item-img" src="assets/icons/hammer.png" alt="Kalapács" draggable="false"></div>
                     <div class="item-details">
                         <h3>Kalapács</h3>
-                        <p>Készlet: <span id="count-hammer">0</span> db</p>
+                        <p>Készlet: <span class="shop-stock-count" id="count-hammer">0</span> db</p>
                     </div>
                     <button id="btn-buy-hammer" class="buy-btn" onclick="buyItem('hammer')">15 <img class="ui-icon-img inline-star-img" src="assets/icons/star.png" alt="csillag" draggable="false"></button>
                 </div>
 
-                <div class="shop-item">
+                <div class="shop-item" data-shop-item="rowClear">
                     <div class="item-icon"><img class="ui-icon-img shop-item-img" src="assets/icons/rowclear.png" alt="Szélvihar" draggable="false"></div>
                     <div class="item-details">
                         <h3>Szélvihar</h3>
-                        <p>Készlet: <span id="count-rowClear">0</span> db</p>
+                        <p>Készlet: <span class="shop-stock-count" id="count-rowClear">0</span> db</p>
                     </div>
                     <button id="btn-buy-rowClear" class="buy-btn" onclick="buyItem('rowClear')">25 <img class="ui-icon-img inline-star-img" src="assets/icons/star.png" alt="csillag" draggable="false"></button>
                 </div>
 
-                <div class="shop-item">
+                <div class="shop-item" data-shop-item="colClear">
                     <div class="item-icon"><img class="ui-icon-img shop-item-img" src="assets/icons/colclear.png" alt="Meteor" draggable="false"></div>
                     <div class="item-details">
                         <h3>Meteor</h3>
-                        <p>Készlet: <span id="count-colClear">0</span> db</p>
+                        <p>Készlet: <span class="shop-stock-count" id="count-colClear">0</span> db</p>
                     </div>
                     <button id="btn-buy-colClear" class="buy-btn" onclick="buyItem('colClear')">25 <img class="ui-icon-img inline-star-img" src="assets/icons/star.png" alt="csillag" draggable="false"></button>
                 </div>
 
-                <div class="shop-item">
+                <div class="shop-item" data-shop-item="freeSwap">
                     <div class="item-icon"><img class="ui-icon-img shop-item-img" src="assets/icons/freeswap.png" alt="Ingyen csere" draggable="false"></div>
                     <div class="item-details">
                         <h3>Ingyen Csere</h3>
-                        <p>Készlet: <span id="count-freeSwap">0</span> db</p>
+                        <p>Készlet: <span class="shop-stock-count" id="count-freeSwap">0</span> db</p>
                     </div>
                     <button id="btn-buy-freeSwap" class="buy-btn" onclick="buyItem('freeSwap')">20 <img class="ui-icon-img inline-star-img" src="assets/icons/star.png" alt="csillag" draggable="false"></button>
                 </div>
 
-                <div class="shop-item">
+                <div class="shop-item" data-shop-item="shuffle">
                     <div class="item-icon"><img class="ui-icon-img shop-item-img" src="assets/icons/shuffle.png" alt="Keverés" draggable="false"></div>
                     <div class="item-details">
                         <h3>Keverés</h3>
-                        <p>Készlet: <span id="count-shuffle">0</span> db</p>
+                        <p>Készlet: <span class="shop-stock-count" id="count-shuffle">0</span> db</p>
                     </div>
                     <button id="btn-buy-shuffle" class="buy-btn" onclick="buyItem('shuffle')">10 <img class="ui-icon-img inline-star-img" src="assets/icons/star.png" alt="csillag" draggable="false"></button>
                 </div>
@@ -289,6 +302,17 @@
             <div class="confirm-buttons">
                 <button id="btn-confirm-yes" class="win-action-btn secondary-btn">Igen</button>
                 <button id="btn-confirm-no" class="win-action-btn primary-btn">Nem</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="no-hearts-screen" class="screen hidden overlay">
+        <div class="confirm-box modal-card">
+            <h2>Elfogyott a szíved!</h2>
+            <p id="no-hearts-message">Várj, amíg visszatöltődik, vagy szerezz újat a boltban!</p>
+            <div class="confirm-buttons">
+                <button id="btn-no-hearts-close" class="win-action-btn secondary-btn">Rendben</button>
+                <button id="btn-no-hearts-shop" class="win-action-btn primary-btn">Bolt</button>
             </div>
         </div>
     </div>

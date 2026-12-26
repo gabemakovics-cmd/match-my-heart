@@ -1,4 +1,4 @@
-const cacheName = 'match-my-heart-v9';
+const cacheName = 'match-my-heart-v13';
 const coreAssets = [
   './',
   './index.html',
@@ -20,7 +20,9 @@ const coreAssets = [
   './assets/ui/logo-ribbon.png',
   './assets/ui/banner-palyak.png',
   './assets/ui/banner-emlekeink.png',
+  './assets/ui/banner-bolt.png',
   './assets/ui/btn-menu.png',
+  './assets/ui/btn-close.png',
   './assets/ui/ice-tile-1.png',
   './assets/ui/ice-tile-2.png',
   './assets/ui/card-gold.png',
@@ -54,6 +56,8 @@ const coreAssets = [
   './assets/icons/freeswap.png',
   './assets/icons/shuffle.png',
   './assets/icons/life-heart.png',
+  './assets/icons/heart-refill.png',
+  './assets/icons/heart-limit.png',
   './assets/icons/star.png'
 ];
 
