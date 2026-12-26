@@ -12,6 +12,7 @@ function saveCurrentMatchState() {
         goals: JSON.parse(JSON.stringify(collectedItems)),
         grid: gridState,
         layerHealth: [...layerHealth],
+        wallHealth: [...wallHealth],
         timestamp: Date.now()
     };
 
@@ -30,8 +31,11 @@ function resumeSavedGame(state) {
         });
     }
     layerHealth = state.layerHealth || [];
+    wallHealth = state.wallHealth || squares.map(sq => sq && sq.classList.contains('wall') ? (sq.classList.contains('wall-strong') ? 2 : 1) : 0);
 
-    if (movesDisplay) movesDisplay.innerHTML = movesLeft;
+    if (movesDisplay) {
+        movesDisplay.innerHTML = (typeof isInfiniteMovesActive === 'function' && isInfiniteMovesActive()) ? '∞' : movesLeft;
+    }
     if (scoreDisplay) scoreDisplay.innerHTML = score;
 
     state.grid.forEach((data, i) => {
@@ -40,6 +44,11 @@ function resumeSavedGame(state) {
             squares[i].innerHTML = (typeof upgradeSavedTileHTML === 'function')
                 ? upgradeSavedTileHTML(data.html)
                 : data.html;
+            if (squares[i].classList.contains('wall')) {
+                squares[i].classList.remove('wall-strong', 'wall-cracked');
+                if (wallHealth[i] === 2) squares[i].classList.add('wall-strong');
+                else if (wallHealth[i] === 1 && data.className.includes('wall-cracked')) squares[i].classList.add('wall-cracked');
+            }
         }
     });
 

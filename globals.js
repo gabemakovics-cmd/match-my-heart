@@ -79,6 +79,7 @@ const loadingTips = [
     { icon: renderIconImg('colorbomb', 'tip-icon-img', 'Gyémántszív'), title: "Gyémántszív", text: "5 cukorka egy egyenes sorban? Tiéd a legerősebb fegyver!" },
     { icon: renderIconImg('hammer', 'tip-icon-img', 'Kalapács'), title: "Kalapács", text: "Egyetlen ütéssel zúzz szét bármit!" },
     { icon: renderIconImg('ice', 'tip-icon-img', 'Üveg'), title: "Üveg", text: "Pukkassz ki rajta cukorkákat, hogy megtörd az üveget!" },
+    { icon: renderIconImg('wall', 'tip-icon-img', 'Kristályfal'), title: "Kristályfal", text: "Párosíts mellette vagy robbants rá rakétával, hogy áttörd!" },
     { icon: renderIconImg('shuffle', 'tip-icon-img', 'Keverés'), title: "Keverés", text: "Nincs megfelelő lépés? Használd a keverést, hogy új esélyt kapj!" }
 ];
 
@@ -209,10 +210,27 @@ function upgradeSavedTileHTML(html) {
 let unlockedLevel = parseInt(localStorage.getItem('LevelProgress')) || 1;
 let currentLevel = 1;
 let currentActiveColors = 0; // Ez felel a dinamikus színekért
+let currentColorPool = candyColors.slice(0, 4); // Pályánként választható színkészlet
 let movesLeft = 0;
 let layerHealth = []; 
+let wallHealth = [];
 let collectedItems = {};
 let needsSaving = false; // Ez figyeli, ha menteni kell
+
+function getLevelColorPool(config) {
+    if (config && Array.isArray(config.colorPool) && config.colorPool.length > 0) {
+        return config.colorPool.filter(c => CANDY_SPRITES[c]);
+    }
+    const count = Math.max(3, Math.min(candyColors.length, (config && config.colors) ? config.colors : 4));
+    return candyColors.slice(0, count);
+}
+
+function pickRandomLevelCandy() {
+    const pool = (Array.isArray(currentColorPool) && currentColorPool.length > 0)
+        ? currentColorPool
+        : candyColors.slice(0, Math.max(3, currentActiveColors || 4));
+    return pool[Math.floor(Math.random() * pool.length)];
+}
 
 // --- SZÍVRENDSZER ---
 let hearts = 5;
@@ -490,18 +508,21 @@ const SCORE_VALUES = {
     COMBO_COLORBOMB_POWERUP: 100,
     
     // Bónusz fázis értékei
-    REMAINING_MOVE_BONUS: 500, // Ennyit ér egy megmaradt lépés a végén
+    REMAINING_MOVE_BONUS: 180, // Ennyit ér egy megmaradt lépés a végén (kiegyensúlyozott csillagok)
     POWERUP_EXPLOSION: 100    // Egy aktivált powerup extra pontja a bónusz fázisban
 };
 
-// --- PÁLYÁK KÖZPONTI BEÁLLÍTÁSAI (1-8. PÁLYA) ---
+// --- PÁLYÁK KÖZPONTI BEÁLLÍTÁSAI (1-20. PÁLYA) ---
+// Megjegyzés: 11-20. pálya jelenleg a meglévő kep1-kep10 képeket használja újra;
+// később nyugodtan cserélhetők kep11.jpg - kep20.jpg fájlokra!
 const levelsConfig = [
+    // === 1-5: ALAPOK ÉS BEVEZETÉS (3-4 szín) ===
     {
         level: 1,
         moves: 15,
-        colors: 3, // Könnyű kezdés, csak 3 szín
+        colors: 3, // Könnyű bemelegítés, csak 3 szín
         backgroundImage: 'kep1.jpg',
-	starThresholds: [800, 1500, 3000], // ÚJ SOR: [1 csillag, 2 csillag, 3 csillag] ponthatárai
+        starThresholds: [900, 4200, 6800],
         glassLayout: [
             "00000000",
             "00111100",
@@ -514,15 +535,15 @@ const levelsConfig = [
         ],
         walls: [],
         goals: [
-            { type: 'glass' } // Csak bemelegítés: törd be a vékony üveget
+            { type: 'glass' }
         ]
     },
     {
         level: 2,
-        moves: 20,
+        moves: 18,
         colors: 4,
         backgroundImage: 'kep2.jpg',
-	starThresholds: [600, 1500, 3500],
+        starThresholds: [800, 2600, 4200],
         glassLayout: [
             "00000000",
             "00000000",
@@ -533,18 +554,18 @@ const levelsConfig = [
             "00000000",
             "00000000"
         ],
-        walls: [27, 28, 35, 36], // 4 kristályfal a pálya közepén
+        walls: [27, 28, 35, 36], // 4 kristályfal a közepén (szomszédos matchel és rakétával is törik)
         goals: [
-	    { type: 'collect', target: 'pink', amount: 20 }, // 20 db rózsaszín szív
-            { type: 'wall' } // Cél: Falak lerombolása
+            { type: 'collect', target: 'pink', amount: 22 },
+            { type: 'wall' }
         ]
     },
     {
         level: 3,
-        moves: 15,
+        moves: 28,
         colors: 4,
         backgroundImage: 'kep3.jpg',
-	starThresholds: [1200, 2500, 4500],
+        starThresholds: [1200, 3600, 5800],
         glassLayout: [
             "11111111",
             "10000001",
@@ -557,61 +578,64 @@ const levelsConfig = [
         ],
         walls: [],
         goals: [
-            { type: 'collect', target: 'pink', amount: 20 }, // 20 db rózsaszín szív
-            { type: 'glass' } // És a keretként szolgáló üveg eltüntetése
+            { type: 'collect', target: 'pink', amount: 24 },
+            { type: 'glass' }
         ]
     },
     {
         level: 4,
-        moves: 30,
+        moves: 19,
         colors: 4,
         backgroundImage: 'kep4.jpg',
-	starThresholds: [1500, 3000, 6500],
+        starThresholds: [1100, 3000, 4600],
         glassLayout: [
-            "22000022",
-            "22000022",
             "00000000",
             "00000000",
             "00000000",
             "00000000",
-            "22000022",
-            "22000022"
+            "00000000",
+            "00000000",
+            "00000000",
+            "00000000"
         ],
-        walls: [18, 21, 42, 45], // Elszórt falak
+        walls: [18, 21],
+        strongWalls: [42, 45],
         goals: [
-            { type: 'collect', target: 'blue', amount: 15 },
-            { type: 'collect', target: 'yellow', amount: 15 },
+            { type: 'collect', target: 'blue', amount: 20 },
+            { type: 'collect', target: 'yellow', amount: 20 },
             { type: 'wall' }
         ]
     },
     {
         level: 5,
-        moves: 30,
-        colors: 3, // Kevesebb szín, hogy könnyebb legyen a kombó
+        moves: 32,
+        colors: 4, // 3 helyett 4 szín, hogy legyen valódi kihívás
         backgroundImage: 'kep5.jpg',
-	starThresholds: [2500, 5000, 8000],
+        starThresholds: [2200, 5200, 8200],
         glassLayout: [
             "00222200",
             "00222200",
             "22111122",
-            "22111122",
-            "22111122",
+            "22100122",
+            "22100122",
             "22111122",
             "00222200",
             "00222200"
         ],
-        walls: [27, 28, 35, 36], // Falak az üveg közepén
+        walls: [27, 28, 35, 36],
         goals: [
             { type: 'glass' },
             { type: 'wall' }
         ]
     },
+
+    // === 6-10: KÖZÉPHALADÓ (4 szín + erős falak + kezdő powerupok) ===
     {
         level: 6,
-        moves: 35,
+        moves: 28,
         colors: 4,
         backgroundImage: 'kep6.jpg',
-	starThresholds: [1500, 3500, 6000],
+        starThresholds: [1100, 3800, 6200],
         glassLayout: [
             "00000000",
             "01010101",
@@ -621,8 +645,11 @@ const levelsConfig = [
             "01010101",
             "00000000",
             "10101010"
-        ], // Sakktábla minta
+        ], // Sakktábla minta (könnyed pihenőpálya)
         walls: [],
+        startingPowerups: [
+            { index: 27, type: 'horiz' }
+        ],
         goals: [
             { type: 'collect', target: 'green', amount: 30 },
             { type: 'glass' }
@@ -630,10 +657,10 @@ const levelsConfig = [
     },
     {
         level: 7,
-        moves: 35,
+        moves: 34,
         colors: 4,
         backgroundImage: 'kep7.jpg',
-	starThresholds: [3000, 5500, 8500],
+        starThresholds: [2400, 5600, 8500],
         glassLayout: [
             "11111111",
             "12222221",
@@ -644,7 +671,7 @@ const levelsConfig = [
             "12222221",
             "11111111"
         ], // Vastag üvegkeret
-        walls: [27, 28, 35, 36], // Középre bezárva
+        walls: [27, 28, 35, 36],
         goals: [
             { type: 'glass' },
             { type: 'wall' },
@@ -653,36 +680,35 @@ const levelsConfig = [
     },
     {
         level: 8,
-        moves: 45, // Boss pálya, sok lépés kell
+        moves: 30,
         colors: 4,
         backgroundImage: 'kep8.jpg',
-	starThresholds: [4000, 7500, 12000],
+        starThresholds: [2200, 5000, 7800],
         glassLayout: [
             "00000000",
             "01100110",
             "12211221",
-            "12222221",
+            "12200221",
             "01222210",
             "00122100",
             "00011000",
             "00000000"
         ], // Hatalmas szív forma üvegből
-        walls: [27, 28], // A szív közepe falból van
+        walls: [],
+        strongWalls: [27, 28], // Bevezetjük a 2-ütéses erős kristályfalat!
         goals: [
             { type: 'glass' },
             { type: 'wall' },
-            { type: 'collect', target: 'pink', amount: 40 }, // Sok rózsaszín szívet kell gyűjteni
+            { type: 'collect', target: 'pink', amount: 40 },
             { type: 'collect', target: 'blue', amount: 20 }
         ]
     },
     {
-    level: 9,
-        moves: 35,
+        level: 9,
+        moves: 32,
         colors: 4,
         backgroundImage: 'kep9.jpg',
-        // Matek: 16 db 1-es üveg (480p) + 16 db 2-es üveg (960p) + 4 fal (200p) + 40 sárga szív (400p). 
-        // Bőséges lépésszám, ha marad 6 lépés, az +3000p.
-        starThresholds: [2500, 5000, 8500],
+        starThresholds: [1800, 5200, 8200],
         glassLayout: [
             "11000011",
             "11000011",
@@ -693,8 +719,7 @@ const levelsConfig = [
             "11000011",
             "11000011"
         ],
-        // Falak a belső 4x4-es négyzet sarkainál, amik megtörik a sorokat
-        walls: [18, 21, 42, 45], 
+        walls: [18, 21, 42, 45], // Sima falak a sarkoknál (üveg nélkül alattuk)
         goals: [
             { type: 'glass' },
             { type: 'wall' },
@@ -703,12 +728,10 @@ const levelsConfig = [
     },
     {
         level: 10,
-        moves: 40,
+        moves: 32,
         colors: 4,
         backgroundImage: 'kep10.jpg',
-        // Matek: Hatalmas gyémánt forma dupla üvegből (~2000p) + 4 fal a közepén (200p) + 75 célcukor (750p).
-        // Magas alappontszám, a 3 csillaghoz komoly robbantások és kb. 8-10 maradék lépés kell.
-        starThresholds: [3500, 6500, 11000],
+        starThresholds: [2600, 5800, 8800],
         glassLayout: [
             "00011000",
             "00122100",
@@ -718,15 +741,296 @@ const levelsConfig = [
             "01222210",
             "00122100",
             "00011000"
+        ], // Gyémánt boss pálya
+        walls: [],
+        strongWalls: [27, 28, 35, 36], // Tömör erős kristálymag
+        startingPowerups: [
+            { index: 11, type: 'bomb' }
         ],
-        // Egy tömör kristálymag pontosan a pálya közepén
-        walls: [27, 28, 35, 36], 
         goals: [
             { type: 'glass' },
             { type: 'wall' },
-            { type: 'collect', target: 'pink', amount: 50 },
+            { type: 'collect', target: 'pink', amount: 45 },
             { type: 'collect', target: 'green', amount: 25 }
         ]
-     }
+    },
 
+    // === 11-15: 5 SZÍN BEVEZETÉSE (Narancs szív + fűrészfogas ritmus) ===
+    {
+        level: 11,
+        moves: 28,
+        colors: 5,
+        colorPool: ['pink', 'blue', 'yellow', 'green', 'orange'],
+        backgroundImage: 'kep1.jpg',
+        starThresholds: [1100, 3400, 5400],
+        glassLayout: [
+            "00000000",
+            "00011000",
+            "00111100",
+            "01111110",
+            "01111110",
+            "00111100",
+            "00011000",
+            "00000000"
+        ], // Könnyű 5-szín bemutató 2 kezdő rakétával
+        walls: [],
+        startingPowerups: [
+            { index: 27, type: 'horiz' },
+            { index: 36, type: 'vert' }
+        ],
+        goals: [
+            { type: 'glass' },
+            { type: 'collect', target: 'orange', amount: 22 }
+        ]
+    },
+    {
+        level: 12,
+        moves: 28,
+        colors: 5,
+        colorPool: ['pink', 'blue', 'yellow', 'green', 'orange'],
+        backgroundImage: 'kep2.jpg',
+        starThresholds: [1200, 2800, 4500],
+        glassLayout: [
+            "00000000",
+            "00000000",
+            "01100110",
+            "00000000",
+            "00000000",
+            "01100110",
+            "00000000",
+            "00000000"
+        ],
+        walls: [24, 25, 30, 31], // Két vízszintes fal-híd a széleken
+        strongWalls: [27, 28],
+        goals: [
+            { type: 'wall' },
+            { type: 'collect', target: 'orange', amount: 25 },
+            { type: 'collect', target: 'yellow', amount: 25 }
+        ]
+    },
+    {
+        level: 13,
+        moves: 38,
+        colors: 5,
+        colorPool: ['pink', 'blue', 'yellow', 'green', 'orange'],
+        backgroundImage: 'kep3.jpg',
+        starThresholds: [2000, 4200, 6200],
+        glassLayout: [
+            "00000000",
+            "01010101",
+            "10202010",
+            "02020202",
+            "20202020",
+            "01010101",
+            "00000000",
+            "00000000"
+        ], // Vegyes sakktábla (belül dupla, kívül szimpla)
+        walls: [9, 14, 49, 54],
+        goals: [
+            { type: 'glass' },
+            { type: 'wall' }
+        ]
+    },
+    {
+        level: 14,
+        moves: 24,
+        colors: 4, // Pihenő, gyors kombópálya 2 kezdő bombával!
+        colorPool: ['pink', 'yellow', 'orange', 'blue'],
+        backgroundImage: 'kep4.jpg',
+        starThresholds: [1400, 3000, 4800],
+        glassLayout: [
+            "00000000",
+            "01111110",
+            "01000010",
+            "01000010",
+            "01000010",
+            "01000010",
+            "01111110",
+            "00000000"
+        ],
+        walls: [],
+        startingPowerups: [
+            { index: 26, type: 'bomb' },
+            { index: 37, type: 'bomb' }
+        ],
+        goals: [
+            { type: 'glass' },
+            { type: 'collect', target: 'orange', amount: 30 },
+            { type: 'collect', target: 'yellow', amount: 30 }
+        ]
+    },
+    {
+        level: 15,
+        moves: 44,
+        colors: 5,
+        colorPool: ['pink', 'blue', 'yellow', 'green', 'orange'],
+        backgroundImage: 'kep5.jpg',
+        starThresholds: [2800, 6000, 9000],
+        glassLayout: [
+            "00022000",
+            "00022000",
+            "02211220",
+            "22100122",
+            "22100122",
+            "02211220",
+            "00022000",
+            "00022000"
+        ], // Kereszt / Korona mid-boss pálya
+        walls: [27, 36],
+        strongWalls: [28, 35],
+        startingPowerups: [
+            { index: 12, type: 'colorbomb' }
+        ],
+        goals: [
+            { type: 'glass' },
+            { type: 'wall' },
+            { type: 'collect', target: 'orange', amount: 30 },
+            { type: 'collect', target: 'pink', amount: 30 }
+        ]
+    },
+
+    // === 16-20: 6 SZÍN ÉS ÚJ SZÍVEK (Lila, Piros, Gyöngy) ===
+    {
+        level: 16,
+        moves: 32,
+        colors: 6,
+        colorPool: ['pink', 'blue', 'yellow', 'green', 'orange', 'purple'],
+        backgroundImage: 'kep6.jpg',
+        starThresholds: [1400, 3800, 6000],
+        glassLayout: [
+            "00000000",
+            "00111100",
+            "01011010",
+            "01100110",
+            "01100110",
+            "01011010",
+            "00111100",
+            "00000000"
+        ], // 6-szín bemutató 1 gyémántszívvel és 1 rakétával
+        walls: [],
+        startingPowerups: [
+            { index: 27, type: 'colorbomb' },
+            { index: 28, type: 'horiz' }
+        ],
+        goals: [
+            { type: 'glass' },
+            { type: 'collect', target: 'purple', amount: 20 }
+        ]
+    },
+    {
+        level: 17,
+        moves: 44,
+        colors: 6,
+        colorPool: ['pink', 'blue', 'yellow', 'orange', 'purple', 'red'],
+        backgroundImage: 'kep7.jpg',
+        starThresholds: [2000, 4500, 6800],
+        glassLayout: [
+            "01000010",
+            "01100110",
+            "01100110",
+            "01100110",
+            "01100110",
+            "01100110",
+            "01100110",
+            "01000010"
+        ], // Ikertornyok (széleken könnyebb áttörni)
+        walls: [18, 26, 34, 42, 21, 29, 37, 45],
+        strongWalls: [],
+        startingPowerups: [
+            { index: 27, type: 'vert' },
+            { index: 36, type: 'vert' }
+        ],
+        goals: [
+            { type: 'glass' },
+            { type: 'wall' },
+            { type: 'collect', target: 'red', amount: 22 }
+        ]
+    },
+    {
+        level: 18,
+        moves: 40,
+        colors: 5, // Rövid lélegzetvétel a nagy finálé előtt (gyöngy + lila)
+        colorPool: ['pink', 'blue', 'green', 'purple', 'pearl'],
+        backgroundImage: 'kep8.jpg',
+        starThresholds: [1800, 4200, 6600],
+        glassLayout: [
+            "11111111",
+            "00000001",
+            "01111101",
+            "01000101",
+            "01010101",
+            "01000101",
+            "01111101",
+            "00000000"
+        ], // Spirál minta
+        walls: [],
+        startingPowerups: [
+            { index: 27, type: 'bomb' }
+        ],
+        goals: [
+            { type: 'glass' },
+            { type: 'collect', target: 'purple', amount: 25 },
+            { type: 'collect', target: 'pearl', amount: 25 }
+        ]
+    },
+    {
+        level: 19,
+        moves: 42,
+        colors: 6,
+        colorPool: ['pink', 'blue', 'yellow', 'orange', 'purple', 'red'],
+        backgroundImage: 'kep9.jpg',
+        starThresholds: [2400, 4800, 7200],
+        glassLayout: [
+            "00000000",
+            "00000000",
+            "00222200",
+            "00222200",
+            "00222200",
+            "00222200",
+            "00000000",
+            "00000000"
+        ], // Erőd a pálya közepén
+        walls: [10, 13, 50, 53],
+        strongWalls: [18, 21, 42, 45],
+        startingPowerups: [
+            { index: 4, type: 'bomb' },
+            { index: 59, type: 'bomb' }
+        ],
+        goals: [
+            { type: 'glass' },
+            { type: 'wall' },
+            { type: 'collect', target: 'red', amount: 25 },
+            { type: 'collect', target: 'orange', amount: 25 }
+        ]
+    },
+    {
+        level: 20,
+        moves: 48,
+        colors: 6,
+        colorPool: ['pink', 'blue', 'yellow', 'green', 'purple', 'red'],
+        backgroundImage: 'kep10.jpg',
+        starThresholds: [3000, 6000, 8800],
+        glassLayout: [
+            "00111100",
+            "01222210",
+            "12200221",
+            "12000021",
+            "12000021",
+            "12200221",
+            "01222210",
+            "00111100"
+        ], // Nagy Finálé (Boss pálya)
+        walls: [19, 20, 43, 44],
+        strongWalls: [27, 28, 35, 36],
+        startingPowerups: [
+            { index: 11, type: 'colorbomb' },
+            { index: 52, type: 'bomb' }
+        ],
+        goals: [
+            { type: 'glass' },
+            { type: 'wall' },
+            { type: 'collect', target: 'pink', amount: 30 },
+            { type: 'collect', target: 'red', amount: 25 }
+        ]
+    }
 ];

@@ -190,6 +190,15 @@ function executeAttemptedSwap(sqA, sqB, startOffsetX = 0, startOffsetY = 0) {
 function handlePointerDown(e) {
     if (gameState === 'LOCKED' || gameState === 'BUSY' || isGamePaused || isPausedForWin) return;
 
+    // --- TESZTMÓD: Powerup elhelyezése kattintással (mobil + desktop) ---
+    if (typeof testSpawnTool !== 'undefined' && testSpawnTool && typeof isTestModeActive === 'function' && isTestModeActive()) {
+        const idx = parseInt(this.id);
+        if (!isNaN(idx) && typeof applyTestSpawnTool === 'function') {
+            applyTestSpawnTool(idx);
+            return;
+        }
+    }
+
     // --- BOOSTEREK: Azonnali elkapás minden cellatípusnál ---
     if (activeBooster) {
         const idx = parseInt(this.id);
@@ -513,6 +522,11 @@ function isSquareInMatch(idx) {
 }
 
 function deductMove() {
+    if (typeof isInfiniteMovesActive === 'function' && isInfiniteMovesActive()) {
+        if (movesDisplay) movesDisplay.innerHTML = '∞';
+        needsSaving = true;
+        return;
+    }
     if (isNextSwapFree) {
         isNextSwapFree = false;
         

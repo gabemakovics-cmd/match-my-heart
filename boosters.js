@@ -1,7 +1,8 @@
 function useBooster(type) {
     if (gameState === 'BUSY' || gameState === 'LOCKED') return;
 
-    if (boosters[type] <= 0) {
+    const testOn = typeof isTestModeActive === 'function' && isTestModeActive();
+    if (boosters[type] <= 0 && !testOn) {
         openShop();
         const boosterTab = document.querySelector('[data-tab="boosters"]');
         if (boosterTab) boosterTab.click();
@@ -52,11 +53,12 @@ function cancelBooster() {
 // Ezt hívd meg a startLevel-ben és minden vásárlás után!
 function updateBoosterBarUI() {
     const boosterTypes = ['hammer', 'rowClear', 'colClear', 'freeSwap', 'shuffle'];
+    const testOn = typeof isTestModeActive === 'function' && isTestModeActive();
     boosterTypes.forEach(type => {
         const countEl = document.getElementById(`b-count-${type}`);
         const btnEl = document.getElementById(`b-${type}`);
-        if (countEl) countEl.innerHTML = boosters[type];
-        if (btnEl) btnEl.classList.toggle('empty', boosters[type] <= 0);
+        if (countEl) countEl.innerHTML = testOn ? '∞' : boosters[type];
+        if (btnEl) btnEl.classList.toggle('empty', !testOn && boosters[type] <= 0);
     });
 }
 
@@ -338,10 +340,13 @@ case 'shuffle':
     }
 
     if (used) {
-        boosters[activeBooster]--;
-	hasUsedBooster = true;
+        const testOn = typeof isTestModeActive === 'function' && isTestModeActive();
+        if (!testOn && boosters[activeBooster] > 0) {
+            boosters[activeBooster]--;
+        }
+        hasUsedBooster = true;
         saveProgress();
-	saveCurrentMatchState();
+        saveCurrentMatchState();
         updateBoosterBarUI();
         cancelBooster();
     }

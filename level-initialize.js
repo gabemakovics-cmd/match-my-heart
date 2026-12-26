@@ -116,7 +116,8 @@ function startGame(isResuming = false) { // Kap egy paramétert
     // 2. Színek számának visszaállítása az alapértelmezettre
     let config = levelsConfig[currentLevel - 1];
     if (config) {
-        currentActiveColors = config.colors; 
+        currentActiveColors = config.colors;
+        currentColorPool = getLevelColorPool(config);
     }
 
     if (typeof clearDragVars === 'function') clearDragVars();
@@ -149,17 +150,23 @@ function createBoard() {
     squares.length = 0;
     glassSquares = []; // Nullázzuk az üveglistát
     layerHealth = [];   
+    wallHealth = [];
 
     // 1. Betöltjük az aktuális pálya adatait
     let config = levelsConfig[currentLevel - 1];
     currentActiveColors = config.colors;
+    currentColorPool = getLevelColorPool(config);
+    const strongWallSet = new Set(config.strongWalls || []);
+    const allWalls = new Set([...(config.walls || []), ...(config.strongWalls || [])]);
 
     // CSAK AKKOR állítjuk be a config szerinti lépéseket, ha NINCS mentés a pályán
     if (!localStorage.getItem('activeMatchState')) {
         movesLeft = config.moves;
     }
     
-    if (movesDisplay) movesDisplay.innerHTML = movesLeft;
+    if (movesDisplay) {
+        movesDisplay.innerHTML = (typeof isInfiniteMovesActive === 'function' && isInfiniteMovesActive()) ? '∞' : movesLeft;
+    }
 
     // Háttér réteg
     let bgLayer = document.createElement('div');
@@ -204,12 +211,13 @@ function createBoard() {
 
     // Feltöltjük a cukorkákkal (a te eredeti logikáddal)
     for (let i = 0; i < width * width; i++) {
-        // A katalógus alapján döntjük el, mi legyen fal
-        let isWall = config.walls.includes(i);
+        // A katalógus alapján döntjük el, mi legyen fal (1 HP sima, 2 HP erős)
+        let isWall = allWalls.has(i);
+        let wHp = isWall ? (strongWallSet.has(i) ? 2 : 1) : 0;
         let randomCandy = '';
         
         if (!isWall) {
-            randomCandy = candyColors[Math.floor(Math.random() * config.colors)];
+            randomCandy = pickRandomLevelCandy();
             
             let preventRow = false;
             if (i % width > 1 && squares[i-1] && getCandyType(squares[i-1]) === randomCandy && squares[i-2] && getCandyType(squares[i-2]) === randomCandy) preventRow = true;
@@ -223,15 +231,16 @@ function createBoard() {
             }
         }
 
+        wallHealth.push(wHp);
+
         const square = document.createElement('div');
         square.setAttribute('id', i);
         square.classList.add('candy-square');
-        
-        // FONTOS: Itt már NEM adunk hozzá glass osztályokat, mert azokat külön leraktuk az 'A' lépésben!
 
         // Tartalom beállítása: Fal vagy Szív
         if (isWall) {
             square.classList.add('wall');
+            if (wHp === 2) square.classList.add('wall-strong');
             square.innerHTML = '';
         } else {
             square.innerHTML = renderCandyHTML(randomCandy);
@@ -242,6 +251,18 @@ function createBoard() {
         
         candyContainer.appendChild(square); // A cukros dobozba tesszük
         squares.push(square);
+    }
+
+    // --- C: KEZDŐ POWERUPOK ELHELYEZÉSE (opcionális) ---
+    if (Array.isArray(config.startingPowerups)) {
+        config.startingPowerups.forEach(sp => {
+            const sq = squares[sp.index];
+            if (!sq || sq.classList.contains('wall')) return;
+            if (sp.type === 'horiz') sq.innerHTML = powerHorizHTML;
+            else if (sp.type === 'vert') sq.innerHTML = powerVertHTML;
+            else if (sp.type === 'bomb') sq.innerHTML = powerBombHTML;
+            else if (sp.type === 'colorbomb') sq.innerHTML = powerColorBombHTML;
+        });
     }
 
     updateGoalUI();
@@ -256,7 +277,7 @@ function updateGlassDisplay() {
     }
 }
 
-//Az üveg sebezése és a kinézet frissítése
+// Az üveg sebezése és a kinézet frissítése
 function damageLayer(idx) {
     if (layerHealth[idx] > 0) {
         layerHealth[idx]--;
@@ -276,4 +297,47 @@ function damageLayer(idx) {
             spawnPopParticles(idx, 'ice');
         }
     }
+}
+
+// A kristályfal sebezése (1 HP normál, 2 HP erős fal)
+function damageWall(idx) {
+    const square = squares[idx];
+    if (!square || !square.classList.contains('wall')) return false;
+
+    if (typeof wallHealth[idx] === 'undefined' || wallHealth[idx] <= 0) {
+        wallHealth[idx] = square.classList.contains('wall-strong') ? 2 : 1;
+    }
+
+    wallHealth[idx]--;
+
+    if (wallHealth[idx] > 0) {
+        square.classList.remove('wall-strong');
+        square.classList.add('wall-cracked');
+        if (typeof addScore === 'function' && typeof SCORE_VALUES !== 'undefined') {
+            addScore(SCORE_VALUES.GLASS_BREAK);
+        }
+        if (typeof spawnPopParticles === 'function') {
+            spawnPopParticles(idx, 'wall');
+        }
+        needsSaving = true;
+        return false; // Megrepedt, de még áll
+    }
+
+    // Teljesen összetört
+    wallHealth[idx] = 0;
+    if (typeof addScore === 'function' && typeof SCORE_VALUES !== 'undefined') {
+        addScore(SCORE_VALUES.WALL_BREAK, idx);
+    }
+    square.classList.remove('wall', 'wall-strong', 'wall-cracked');
+    square.classList.add('wall-crumble');
+    square.innerHTML = '';
+    if (typeof spawnPopParticles === 'function') {
+        spawnPopParticles(idx, 'wall');
+    }
+    damageLayer(idx);
+    setGameTimeout(() => {
+        square.classList.remove('wall-crumble');
+    }, 260);
+    needsSaving = true;
+    return true;
 }

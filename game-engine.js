@@ -259,13 +259,30 @@ function checkMatches() {
             }
         });
 
-        // 3. Lépés: A többi találat kipukkasztása
+        // 3. Lépés: A többi találat kipukkasztása + szomszédos falak sebzése
         if (typeof cascadeCombo !== 'undefined') cascadeCombo++;
         if (typeof playSound === 'function') playSound('match', (typeof cascadeCombo !== 'undefined' ? cascadeCombo - 1 : 0));
         if (typeof triggerHaptic === 'function') triggerHaptic(8);
 
+        const adjacentWalls = new Set();
+        const checkAllMatched = new Set(matchedIndices);
+        powerupsToCreate.forEach(p => checkAllMatched.add(p.index));
+
+        checkAllMatched.forEach(idx => {
+            const r = Math.floor(idx / width);
+            const c = idx % width;
+            if (c > 0 && squares[idx - 1] && squares[idx - 1].classList.contains('wall')) adjacentWalls.add(idx - 1);
+            if (c < width - 1 && squares[idx + 1] && squares[idx + 1].classList.contains('wall')) adjacentWalls.add(idx + 1);
+            if (r > 0 && squares[idx - width] && squares[idx - width].classList.contains('wall')) adjacentWalls.add(idx - width);
+            if (r < width - 1 && squares[idx + width] && squares[idx + width].classList.contains('wall')) adjacentWalls.add(idx + width);
+        });
+
         matchedIndices.forEach(idx => {
             popSquare(idx);
+        });
+
+        adjacentWalls.forEach(wIdx => {
+            if (typeof damageWall === 'function') damageWall(wIdx);
         });
 
         setGameTimeout(() => {
@@ -337,13 +354,15 @@ function moveDown() {
             if (squares[i].classList.contains('wall')) break; 
             
             if (squares[i].innerHTML === '') {
-		let randomCandyIdx = Math.floor(Math.random() * currentActiveColors);
+                const candyId = (typeof pickRandomLevelCandy === 'function')
+                    ? pickRandomLevelCandy()
+                    : candyColors[Math.floor(Math.random() * currentActiveColors)];
                 newCandies.push({
                     idx: i,
                     dropBy: emptySpaces,
                     col: c
                 });
-                squares[i].innerHTML = renderCandyHTML(candyColors[randomCandyIdx]);
+                squares[i].innerHTML = renderCandyHTML(candyId);
                 moved = true;
             }
         }

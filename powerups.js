@@ -639,11 +639,21 @@ function popSquare(idx) {
     }
 
     if (square.classList.contains('wall')) {
-        addScore(SCORE_VALUES.WALL_BREAK, idx);
-        square.classList.remove('wall');
-        square.classList.add('wall-crumble');
-        square.innerHTML = '';
-        spawnPopParticles(idx, 'wall');
+        if (typeof damageWall === 'function') {
+            damageWall(idx);
+        } else {
+            addScore(SCORE_VALUES.WALL_BREAK, idx);
+            square.classList.remove('wall');
+            square.classList.add('wall-crumble');
+            square.innerHTML = '';
+            spawnPopParticles(idx, 'wall');
+            damageLayer(idx);
+        }
+        if (typeof scheduleGoalUIUpdate === 'function') scheduleGoalUIUpdate();
+        else updateGoalUI();
+        checkWinCondition();
+        needsSaving = true;
+        return;
     } else if (candy) {
         spawnPopParticles(idx, candy);
     }

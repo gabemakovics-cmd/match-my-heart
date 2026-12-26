@@ -401,6 +401,68 @@
     </div>
 </div>
 
+<!-- TESZTMÓD GOMB ÉS PANEL -->
+<button id="btn-test-mode-fab" type="button" aria-label="Tesztmód">🧪 TESZT</button>
+
+<div id="test-panel-overlay" class="screen hidden overlay">
+    <div class="test-panel modal-card">
+        <div class="test-panel-header">
+            <h2>🧪 Tesztmód</h2>
+            <button id="btn-close-test-panel" type="button" class="test-close-btn" aria-label="Bezárás">✕</button>
+        </div>
+
+        <div class="test-section">
+            <div class="test-row">
+                <button id="btn-test-toggle-mode" type="button" class="test-btn test-toggle-btn">Tesztmód: KI</button>
+                <button id="btn-test-toggle-inf-moves" type="button" class="test-btn test-toggle-btn">Végtelen lépés: KI</button>
+            </div>
+            <p class="test-hint">Bekapcsolva: végtelen szív, ingyenes boosterek, minden pálya nyitva (1–20).</p>
+        </div>
+
+        <div class="test-section">
+            <h3>Pálya ugrás</h3>
+            <div class="test-row">
+                <select id="test-level-select" class="test-select"></select>
+                <button id="btn-test-jump-level" type="button" class="test-btn test-accent-btn">Indít</button>
+            </div>
+        </div>
+
+        <div class="test-section">
+            <h3>Játék közbeni gyorsgombok</h3>
+            <div class="test-grid">
+                <button id="btn-test-add-moves" type="button" class="test-btn">+5 lépés</button>
+                <button id="btn-test-one-move" type="button" class="test-btn">1 lépés</button>
+                <button id="btn-test-win" type="button" class="test-btn test-success-btn">Azonnali győzelem</button>
+                <button id="btn-test-lose" type="button" class="test-btn test-danger-btn">Azonnali vereség</button>
+                <button id="btn-test-clear-obs" type="button" class="test-btn">Fal/Üveg törlés</button>
+                <button id="btn-test-shuffle" type="button" class="test-btn">Keverés</button>
+            </div>
+        </div>
+
+        <div class="test-section">
+            <h3>Powerup elhelyező (kattintásra)</h3>
+            <div class="test-grid test-grid-5">
+                <button type="button" class="test-btn test-tool-btn" data-spawn-tool="horiz">↔ Rak.</button>
+                <button type="button" class="test-btn test-tool-btn" data-spawn-tool="vert">↕ Rak.</button>
+                <button type="button" class="test-btn test-tool-btn" data-spawn-tool="bomb">💣</button>
+                <button type="button" class="test-btn test-tool-btn" data-spawn-tool="colorbomb">💎</button>
+                <button type="button" class="test-btn test-tool-btn" data-spawn-tool="clearTile">🧹</button>
+            </div>
+            <p id="test-spawn-status" class="test-hint">Nincs aktív elhelyező eszköz</p>
+        </div>
+
+        <div class="test-section">
+            <h3>Erőforrások</h3>
+            <div class="test-grid">
+                <button id="btn-test-add-stars" type="button" class="test-btn">+50 csillag</button>
+                <button id="btn-test-refill-hearts" type="button" class="test-btn">Szívek maxra</button>
+                <button id="btn-test-add-boosters" type="button" class="test-btn">Boosterek +5</button>
+                <button id="btn-test-reset-save" type="button" class="test-btn test-danger-btn">Mentés törlése</button>
+            </div>
+        </div>
+    </div>
+</div>
+
     <script src="globals.js" defer></script>
     <script src="saveandload.js" defer></script>
     <script src="ui.js" defer></script>

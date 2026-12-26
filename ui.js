@@ -49,10 +49,10 @@ function updateMainMenuUI() {
     
     // Play gomb intelligens állapota
     const playBtn = document.getElementById('btn-play');
+    const unlimited = typeof isTestModeActive === 'function' && isTestModeActive();
     if (playBtn) {
-        if (hearts === 0) {
+        if (hearts === 0 && !unlimited) {
             playBtn.classList.add('disabled-btn');
-            // Nem írjuk át a szöveget "Várj!"-ra, marad a "PLAY", csak szürke
             playBtn.disabled = true;
         } else {
             playBtn.classList.remove('disabled-btn');
@@ -89,7 +89,8 @@ if (btnPlay) {
     btnPlay.onclick = () => {
         playSound('tap');
         triggerHaptic(14);
-        if (hearts > 0) {
+        const testOn = typeof isTestModeActive === 'function' && isTestModeActive();
+        if (hearts > 0 || testOn) {
             triggerPreLevelSplash(selectedLevelToPlay);
         } else {
             openNoHeartsModal("Várj, amíg visszatöltődik, vagy szerezz újat a boltban!");
@@ -154,7 +155,8 @@ function detectCenteredLevel() {
     });
 
     if (closestBtn) {
-        let maxOpen = Math.min(unlockedLevel, levelsConfig.length);
+        const testOn = typeof isTestModeActive === 'function' && isTestModeActive();
+        let maxOpen = testOn ? levelsConfig.length : Math.min(unlockedLevel, levelsConfig.length);
         
         // Ha zártra görgetne, visszarántjuk az utolsó nyitottra
         if (closestLevelNum > maxOpen) {
@@ -170,10 +172,10 @@ function detectCenteredLevel() {
 // --- 3. MENÜ GENERÁLÁSA ---
 function updateMenu() {
     levelButtonsContainer.innerHTML = ''; 
-    let maxOpen = Math.min(unlockedLevel, levelsConfig.length);
+    const testOn = typeof isTestModeActive === 'function' && isTestModeActive();
+    let maxOpen = testOn ? levelsConfig.length : Math.min(unlockedLevel, levelsConfig.length);
 
     // Ha van mentés, abból olvassuk ki, meddig jutottunk (felülírja az unlockLevel-t)
-    // Megkeressük a legmagasabb feloldott szintet a mentésben
     let savedMax = 0;
     for (let lvl in userProgress) {
         if (userProgress[lvl].unlocked) savedMax = Math.max(savedMax, parseInt(lvl));
@@ -524,8 +526,9 @@ if (btnBackMenu) {
         let maxMoves = config ? config.moves : 0;
 
         let hasActionTaken = (movesLeft < maxMoves) || hasUsedBooster;
+        const testOn = typeof isTestModeActive === 'function' && isTestModeActive();
 
-        if (hasActionTaken && !isGameWon) {
+        if (hasActionTaken && !isGameWon && !testOn) {
             const penaltyText = document.querySelector('.heart-penalty-text');
             if (penaltyText) penaltyText.style.display = 'flex';
 
@@ -545,7 +548,8 @@ if (btnYes) {
         if (typeof playSound === 'function') playSound('tap');
         resumeGame();
         closeOverlay(confirmScreen, () => {
-            if (hearts > 0 && !isGameWon) {
+            const testOn = typeof isTestModeActive === 'function' && isTestModeActive();
+            if (!testOn && hearts > 0 && !isGameWon) {
                 hearts--;
                 if (hearts === getMaxHearts() - 1) {
                     lastHeartTime = Date.now();
@@ -576,7 +580,8 @@ if (btnNo) {
 if (btnGameOverRestart) {
     btnGameOverRestart.addEventListener('click', () => {
         if (typeof playSound === 'function') playSound('tap');
-        if (hearts > 0) {
+        const testOn = typeof isTestModeActive === 'function' && isTestModeActive();
+        if (hearts > 0 || testOn) {
             closeOverlay(gameOverScreen, () => {
                 score = 0;
                 if (typeof scoreDisplay !== 'undefined') scoreDisplay.innerHTML = score;
@@ -609,7 +614,8 @@ const btnRestartFromWin = document.getElementById('btn-restart-from-win');
 if (btnRestartFromWin) {
     btnRestartFromWin.onclick = () => {
         if (typeof playSound === 'function') playSound('tap');
-        if (hearts > 0) {
+        const testOn = typeof isTestModeActive === 'function' && isTestModeActive();
+        if (hearts > 0 || testOn) {
             if (typeof gameLoop !== 'undefined') clearInterval(gameLoop);
             closeOverlay(winScreen, () => {
                 triggerPreLevelSplash(currentLevel);
@@ -647,7 +653,7 @@ function triggerPreLevelSplash(levelNum) {
     const goalsContainer = document.getElementById('splash-goals');
     goalsContainer.innerHTML = '';
 
-    let totalWalls = config.walls ? config.walls.length : 0;
+    let totalWalls = ((config.walls ? config.walls.length : 0) + (config.strongWalls ? config.strongWalls.length : 0));
     let totalGlass = 0;
     if (config.glassLayout) {
         config.glassLayout.forEach(row => { for (let char of row) totalGlass += parseInt(char); });
@@ -799,7 +805,7 @@ function updateGoalUI() {
         if (score >= config.starThresholds[2]) document.getElementById('star-marker-3').classList.add('active');
     }
 
-    let totalWalls = config.walls ? config.walls.length : 0;
+    let totalWalls = ((config.walls ? config.walls.length : 0) + (config.strongWalls ? config.strongWalls.length : 0));
     let totalGlass = 0;
     if (config.glassLayout) {
         config.glassLayout.forEach(row => {

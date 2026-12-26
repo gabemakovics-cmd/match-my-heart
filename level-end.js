@@ -67,8 +67,9 @@ function checkGameOver() {
 
 	localStorage.removeItem('activeMatchState');
         
-        // Szív levonása
-        if (hearts > 0) {
+        // Szív levonása (tesztmódban nem vonunk le szívet)
+        const testOn = typeof isTestModeActive === 'function' && isTestModeActive();
+        if (!testOn && hearts > 0) {
             hearts--;
             
             if (hearts === getMaxHearts() - 1) {
@@ -380,7 +381,8 @@ function triggerWinScreen() {
                 }
 
                 const goNext = () => {
-                    if (typeof hearts !== 'undefined' && hearts > 0) {
+                    const testOn = typeof isTestModeActive === 'function' && isTestModeActive();
+                    if ((typeof hearts !== 'undefined' && hearts > 0) || testOn) {
                         triggerPreLevelSplash(currentLevel + 1);
                     } else {
                         transitionToMainMenu();
