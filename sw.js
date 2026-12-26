@@ -1,4 +1,4 @@
-const cacheName = 'match-my-heart-v14';
+const cacheName = 'match-my-heart-v15';
 const coreAssets = [
   './',
   './index.html',

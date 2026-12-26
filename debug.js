@@ -42,8 +42,9 @@ function syncTestModeUI() {
     const levelSelect = document.getElementById('test-level-select');
 
     if (fab) {
+        fab.classList.toggle('hidden', !testModeEnabled);
         fab.classList.toggle('active', testModeEnabled);
-        fab.textContent = testModeEnabled ? '🧪 TESZT BE' : '🧪 TESZT';
+        fab.textContent = '🧪 TESZT BE';
     }
     if (toggleBtn) {
         toggleBtn.classList.toggle('active', testModeEnabled);
@@ -354,6 +355,26 @@ function initTestModeUI() {
         });
     });
 
+    // --- REJTETT ELŐHOZÁS: 5 gyors koppintás a logón vagy a pontszámon ---
+    let secretTapCount = 0;
+    let secretTapTimer = null;
+    const handleSecretTap = () => {
+        secretTapCount++;
+        clearTimeout(secretTapTimer);
+        if (secretTapCount >= 5) {
+            secretTapCount = 0;
+            if (!testModeEnabled) setTestMode(true);
+            openTestPanel();
+            return;
+        }
+        secretTapTimer = setTimeout(() => { secretTapCount = 0; }, 1800);
+    };
+
+    document.querySelectorAll('.menu-logo-img, .hero-logo-img, .score-text').forEach(el => {
+        el.style.pointerEvents = 'auto';
+        el.addEventListener('pointerdown', handleSecretTap);
+    });
+
     syncTestModeUI();
 }
 
@@ -361,6 +382,12 @@ document.addEventListener('DOMContentLoaded', initTestModeUI);
 
 // --- BILLENTYŰZETES GYORSGOMBOK (desktop + tesztmód) ---
 window.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'd') {
+        e.preventDefault();
+        if (!testModeEnabled) setTestMode(true);
+        openTestPanel();
+        return;
+    }
     if (!testModeEnabled || hoveredSquareId === null) return;
     if (!squares[hoveredSquareId]) return;
 
