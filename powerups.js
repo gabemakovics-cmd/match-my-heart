@@ -4,6 +4,8 @@
 function triggerExplosion(startIndex, type, targetContent = null) {
     gameState = 'BUSY';
     activeProcesses++;
+    if (typeof playSound === 'function') playSound('powerup');
+    if (typeof triggerHaptic === 'function') triggerHaptic(16);
     if (type !== 'colorbomb') {
         squares[startIndex].innerHTML = ''; 
     }
@@ -13,21 +15,20 @@ function triggerExplosion(startIndex, type, targetContent = null) {
     if (type === 'colorbomb') {
         squares[startIndex].classList.add('colorbomb-active'); 
         
-        let colorToDestroy = targetContent;
-        let isBasicCandy = candyEmojis.includes(colorToDestroy);
+        let colorToDestroy = getCandyType(targetContent);
 
-        if (!colorToDestroy || !isBasicCandy) {
+        if (!colorToDestroy) {
             let counts = {};
             let maxCount = 0;
-            let frequentColor = candyEmojis[0];
+            let frequentColor = candyColors[0];
 
             squares.forEach(sq => {
-                let html = sq.innerHTML;
-                if (candyEmojis.includes(html)) {
-                    counts[html] = (counts[html] || 0) + 1;
-                    if (counts[html] > maxCount) {
-                        maxCount = counts[html];
-                        frequentColor = html;
+                let candy = getCandyType(sq);
+                if (candy) {
+                    counts[candy] = (counts[candy] || 0) + 1;
+                    if (counts[candy] > maxCount) {
+                        maxCount = counts[candy];
+                        frequentColor = candy;
                     }
                 }
             });
@@ -36,7 +37,7 @@ function triggerExplosion(startIndex, type, targetContent = null) {
 
         let targets = [];
         squares.forEach((sq, i) => {
-            if (sq.innerHTML === colorToDestroy) targets.push(i);
+            if (getCandyType(sq) === colorToDestroy) targets.push(i);
         });
 
         // --- BIZTONSÁGOS, LÁNCOLT PUKKASZTÁS ---
@@ -86,7 +87,7 @@ function triggerExplosion(startIndex, type, targetContent = null) {
 
         const ghost = document.createElement('div');
         ghost.className = 'single-bomb-ghost';
-        ghost.innerHTML = '💣';
+        ghost.innerHTML = renderIconImg('bomb', 'effect-bomb-img', '');
         ghost.style.left = `${midX}px`;
         ghost.style.top = `${midY}px`;
         
@@ -262,7 +263,7 @@ if (t1 === 'colorbomb' && t2 === 'colorbomb') {
 
         const ghost = document.createElement('div');
         ghost.className = 'giant-bomb-ghost';
-        ghost.innerHTML = '💣';
+        ghost.innerHTML = renderIconImg('bomb', 'effect-bomb-img', '');
         ghost.style.left = `${midX}px`;
         ghost.style.top = `${midY}px`;
         
@@ -395,21 +396,21 @@ if (t1 === 'colorbomb' && t2 === 'colorbomb') {
 	    addScore(SCORE_VALUES.COMBO_COLORBOMB_POWERUP);
             let counts = {};
             let maxCount = 0;
-            let frequentColor = candyEmojis[0];
+            let frequentColor = candyColors[0];
             
             squares.forEach(sq => {
-                let html = sq.innerHTML;
-                if (candyEmojis.includes(html)) {
-                    counts[html] = (counts[html] || 0) + 1;
-                    if (counts[html] > maxCount) {
-                        maxCount = counts[html];
-                        frequentColor = html;
+                let candy = getCandyType(sq);
+                if (candy) {
+                    counts[candy] = (counts[candy] || 0) + 1;
+                    if (counts[candy] > maxCount) {
+                        maxCount = counts[candy];
+                        frequentColor = candy;
                     }
                 }
             });
 
             squares.forEach((sq, i) => {
-                if (sq.innerHTML === frequentColor) {
+                if (getCandyType(sq) === frequentColor) {
                     setGameTimeout(() => {
                         let spawnHTML = powerBombHTML;
                         let spawnType = 'bomb';
@@ -509,104 +510,202 @@ function checkAndPop(idx) {
     }
 }
 
+const PARTICLE_COLORS = {
+    pink: '#ff6b9d',
+    blue: '#5bc0ff',
+    yellow: '#ffd95e',
+    green: '#6ee787',
+    orange: '#ffa45b',
+    purple: '#c084fc',
+    red: '#ff5263',
+    pearl: '#fff5f9',
+    ice: '#dff4ff',
+    wall: '#e8a6d0'
+};
+
+let _activeParticleCount = 0;
+function spawnPopParticles(idx, colorKey) {
+    if (!effectsLayer || !squares[idx] || _activeParticleCount > 36) return;
+    const rect = squares[idx].getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const color = PARTICLE_COLORS[colorKey] || '#ff9ec4';
+    const count = 4;
+
+    for (let i = 0; i < count; i++) {
+        _activeParticleCount++;
+        const p = document.createElement('div');
+        p.className = 'pop-particle';
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.7;
+        const dist = 20 + Math.random() * 24;
+        p.style.left = `${cx}px`;
+        p.style.top = `${cy}px`;
+        p.style.backgroundColor = color;
+        p.style.boxShadow = `0 0 6px ${color}`;
+        p.style.setProperty('--tx', `${Math.cos(angle) * dist}px`);
+        p.style.setProperty('--ty', `${Math.sin(angle) * dist}px`);
+        effectsLayer.appendChild(p);
+        setTimeout(() => {
+            if (p.parentNode) p.remove();
+            _activeParticleCount = Math.max(0, _activeParticleCount - 1);
+        }, 430);
+    }
+}
+
+let _lastFloatingScoreAt = 0;
+function spawnFloatingScore(idx, amount) {
+    if (!effectsLayer || !squares[idx] || amount < 20) return;
+    const now = performance.now();
+    if (now - _lastFloatingScoreAt < 120) return;
+    _lastFloatingScoreAt = now;
+
+    const rect = squares[idx].getBoundingClientRect();
+    const el = document.createElement('div');
+    el.className = 'floating-score';
+    el.textContent = `+${amount}`;
+    el.style.left = `${rect.left + rect.width / 2}px`;
+    el.style.top = `${rect.top + rect.height / 4}px`;
+    effectsLayer.appendChild(el);
+    setTimeout(() => {
+        if (el.parentNode) el.remove();
+    }, 800);
+}
+
+let _activeGoalFlyerCount = 0;
+function spawnGoalFlyer(idx, candy) {
+    if (!effectsLayer || !squares[idx] || _activeGoalFlyerCount >= 6) return;
+    const src = CANDY_SPRITES[candy];
+    if (!src) return;
+    const goalContainer = document.getElementById('goal-container');
+    if (!goalContainer) return;
+
+    const targetImg = goalContainer.querySelector(`img[src*="${src}"]`);
+    if (!targetImg) return;
+
+    const startRect = squares[idx].getBoundingClientRect();
+    const endRect = targetImg.getBoundingClientRect();
+    const sx = startRect.left + startRect.width / 2 - 14;
+    const sy = startRect.top + startRect.height / 2 - 14;
+    const dx = (endRect.left + endRect.width / 2 - 14) - sx;
+    const dy = (endRect.top + endRect.height / 2 - 14) - sy;
+
+    _activeGoalFlyerCount++;
+    const flyer = document.createElement('div');
+    flyer.className = 'goal-flyer';
+    flyer.style.left = `${sx}px`;
+    flyer.style.top = `${sy}px`;
+    flyer.innerHTML = `<img src="${src}" alt="" draggable="false">`;
+    effectsLayer.appendChild(flyer);
+
+    requestAnimationFrame(() => {
+        flyer.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(0.75)`;
+        flyer.style.opacity = '0.85';
+    });
+
+    setTimeout(() => {
+        if (flyer.parentNode) flyer.remove();
+        _activeGoalFlyerCount = Math.max(0, _activeGoalFlyerCount - 1);
+        const freshTarget = goalContainer.querySelector(`img[src*="${src}"]`);
+        const wrapper = freshTarget ? freshTarget.closest('.goal-bar-wrapper') : null;
+        if (wrapper) {
+            wrapper.classList.remove('goal-bar-hit');
+            void wrapper.offsetWidth;
+            wrapper.classList.add('goal-bar-hit');
+        }
+    }, 420);
+}
+
 function popSquare(idx) {
     const square = squares[idx];
-    
-    // BIZTONSÁGI ZÁR: Ha a cella nem létezik, vagy már üres, vagy épp animál, kilépünk!
+
     if (!square || square.classList.contains('pop-animation')) return;
     if (square.innerHTML === '' && !square.classList.contains('wall')) return;
-    
-    // Csak akkor adunk alappontot, ha a cellában TÉNYLEG volt valami cukorka
-    // A powerup-ok és a falak nem adnak +10 pontot a popSquare-ből, csak amit előtte beállítottál nekik
+
     if (square.innerHTML !== '' && !square.classList.contains('wall') && !square.innerHTML.includes('power-bg-')) {
-	addScore(SCORE_VALUES.CANDY_POP);
+        addScore(SCORE_VALUES.CANDY_POP);
     }
 
-    let emoji = square.innerHTML;
+    let candy = getCandyType(square);
     let config = levelsConfig[currentLevel - 1];
 
-    // Célok gyűjtése (marad változatlanul)
-    if (config.goals) {
+    if (candy && config.goals) {
         config.goals.forEach(g => {
-            if (g.type === 'collect' && g.target === emoji) {
-                collectedItems[emoji] = (collectedItems[emoji] || 0) + 1;
+            if (g.type === 'collect' && normalizeCandyId(g.target) === candy) {
+                collectedItems[g.target] = (collectedItems[g.target] || 0) + 1;
+                spawnGoalFlyer(idx, candy);
             }
         });
     }
 
-    // --- FALAK PONTOS SEBZÉSE ---
     if (square.classList.contains('wall')) {
-	addScore(SCORE_VALUES.WALL_BREAK);
+        addScore(SCORE_VALUES.WALL_BREAK, idx);
         square.classList.remove('wall');
-	square.classList.add('wall-crumble');
-        square.innerHTML = ''; 
+        square.classList.add('wall-crumble');
+        square.innerHTML = '';
+        spawnPopParticles(idx, 'wall');
+    } else if (candy) {
+        spawnPopParticles(idx, candy);
     }
 
-    // Megjelöljük, hogy animál (így nem futhat le még egyszer)
     square.classList.add('pop-animation');
-    damageLayer(idx); 
+    damageLayer(idx);
     updateGoalUI();
 
     checkWinCondition();
 
-    // A tartalom törlése a látványos eltűnés után
     setGameTimeout(() => {
         if (!square.classList.contains('wall')) square.innerHTML = '';
         square.classList.remove('pop-animation');
-	square.classList.remove('wall-crumble');
-    }, 300);
+        square.classList.remove('wall-crumble');
+    }, 280);
     needsSaving = true;
 }
 
 function spawnFlyingRocket(idx, direction) {
     let flyer = document.createElement('div');
-    flyer.innerHTML = '🚀';
+    flyer.innerHTML = renderIconImg('rocket', 'flying-rocket-img', '');
     flyer.style.position = 'absolute';
-    
-    // 1. JAVÍTÁS: Lekérjük az egyik létező cella aktuális méretét
+
     let cellSize = squares[0].getBoundingClientRect().width;
-    
-    // 2. JAVÍTÁS: A fix 70-et lecseréljük a cellSize-ra az indulásnál
     let startX = (idx % width) * cellSize;
     let startY = Math.floor(idx / width) * cellSize;
-    
+
     flyer.style.left = startX + 'px';
     flyer.style.top = startY + 'px';
-    flyer.style.width = cellSize + 'px'; // 3. JAVÍTÁS: Szélesség is dinamikus
-    flyer.style.height = cellSize + 'px'; // 4. JAVÍTÁS: Magasság is dinamikus
+    flyer.style.width = cellSize + 'px';
+    flyer.style.height = cellSize + 'px';
     flyer.style.display = 'flex';
     flyer.style.justifyContent = 'center';
     flyer.style.alignItems = 'center';
-    flyer.style.fontSize = (cellSize * 0.7) + 'px'; // JAVÍTÁS: Betűméret a cellához igazítva
+    flyer.style.fontSize = (cellSize * 0.7) + 'px';
     flyer.style.zIndex = '500';
     flyer.style.pointerEvents = 'none';
-    
+    flyer.style.willChange = 'transform';
+
     let dist = 0;
     if (direction === 'left') dist = (idx % width);
     if (direction === 'right') dist = 7 - (idx % width);
     if (direction === 'up') dist = Math.floor(idx / width);
     if (direction === 'down') dist = 7 - Math.floor(idx / width);
-    
-    let duration = dist * 80; 
-    if (duration === 0) duration = 80;
-    flyer.style.transition = `all ${duration}ms linear`;
-    
-    if (direction === 'left') flyer.style.transform = 'rotate(-135deg)';
-    if (direction === 'right') flyer.style.transform = 'rotate(45deg)';
-    if (direction === 'up') flyer.style.transform = 'rotate(-45deg)';
-    if (direction === 'down') flyer.style.transform = 'rotate(135deg)';
-    
+
+    let duration = Math.max(80, dist * 75);
+    let rot = 0;
+    let dx = 0, dy = 0;
+    if (direction === 'left') { rot = -90; dx = -(dist * cellSize + cellSize); }
+    if (direction === 'right') { rot = 90; dx = dist * cellSize + cellSize; }
+    if (direction === 'up') { rot = 0; dy = -(dist * cellSize + cellSize); }
+    if (direction === 'down') { rot = 180; dy = dist * cellSize + cellSize; }
+
+    flyer.style.transform = `translate3d(0, 0, 0) rotate(${rot}deg)`;
+    flyer.style.transition = `transform ${duration}ms linear`;
+
     grid.appendChild(flyer);
-    
+
+    requestAnimationFrame(() => {
+        flyer.style.transform = `translate3d(${dx}px, ${dy}px, 0) rotate(${rot}deg)`;
+    });
+
     setGameTimeout(() => {
-        // 5. JAVÍTÁS: A repülés célpontja is a dinamikus cellSize alapján számolódik
-        if (direction === 'left') flyer.style.left = (startX - dist * cellSize - cellSize) + 'px';
-        if (direction === 'right') flyer.style.left = (startX + dist * cellSize + cellSize) + 'px';
-        if (direction === 'up') flyer.style.top = (startY - dist * cellSize - cellSize) + 'px';
-        if (direction === 'down') flyer.style.top = (startY + dist * cellSize + cellSize) + 'px';
-    }, 20);
-    
-    setGameTimeout(() => {
-        if(flyer.parentNode) flyer.remove();
+        if (flyer.parentNode) flyer.remove();
     }, duration + 50);
 }

@@ -77,7 +77,7 @@ case 'hammer':
 
             // 1. Létrehozzuk a kalapácsot
             const hammer = document.createElement('div');
-            hammer.innerHTML = '🔨';
+            hammer.innerHTML = renderIconImg('hammer', 'effect-hammer-img', '');
             hammer.className = 'hammer-swing-effect';
             // A cella közepe fölé pozicionáljuk
             hammer.style.left = (targetRectHammer.left - effectsRectHammer.left + cellSize / 2) + 'px';
@@ -114,7 +114,7 @@ const effectsRect = effectsLayer.getBoundingClientRect();
 const targetRect = targetSq.getBoundingClientRect();
 
 const cloud = document.createElement('div');
-cloud.innerHTML = '🌪️';
+cloud.innerHTML = renderIconImg('rowClear', 'effect-wind-img', '');
 cloud.className = 'wind-tornado';
 
 // Kiszámoljuk a pontos helyet az effects-layeren belül
@@ -122,10 +122,13 @@ cloud.style.top = (targetRect.top - effectsRect.top) + 'px';
 cloud.style.left = '-60px';
 cloud.style.height = cellSize + 'px';
 cloud.style.fontSize = (cellSize * 0.8) + 'px';
+cloud.style.transform = 'translate3d(0, 0, 0)';
 effectsLayer.appendChild(cloud);
 
-            // Animáció indítása: 600ms alatt ér át
-            setGameTimeout(() => { cloud.style.left = '100%'; }, 20);
+            // Animáció indítása: GPU transformmal 600ms alatt ér át
+            requestAnimationFrame(() => {
+                cloud.style.transform = `translate3d(${effectsRect.width + 120}px, 0, 0)`;
+            });
             
             // Pukkanások: 150ms késleltetéssel indulnak, hogy a felhő "eléjük" érjen
             for (let i = 0; i < width; i++) {
@@ -153,13 +156,14 @@ case 'colClear':
             const gridHeight = 8 * cellSize;
 
             const beam = document.createElement('div');
-            beam.className = 'energy-beam-col'; 
+            beam.className = 'energy-beam-col';
             beam.style.left = (targetRectCol.left - effectsRectCol.left) + 'px';
             beam.style.top = (squares[c].getBoundingClientRect().top - effectsRectCol.top) + 'px';
             beam.style.width = cellSize + 'px';
+            beam.style.height = gridHeight + 'px';
             effectsLayer.appendChild(beam);
 
-            setGameTimeout(() => { beam.style.height = gridHeight + 'px'; }, 20);
+            requestAnimationFrame(() => { beam.style.transform = 'scaleY(1)'; });
 
             setGameTimeout(() => {
                 const impact = document.createElement('div');

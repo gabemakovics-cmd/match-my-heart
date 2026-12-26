@@ -74,8 +74,9 @@ setInterval(() => {
 // Navigáció a Kezdőképernyőről a Pályaválasztóba
 if (btnEnterGame) {
     btnEnterGame.addEventListener('click', () => {
-        // ÚJ LOGIKA
-        transitionToMainMenu(); 
+        playSound('tap');
+        triggerHaptic(12);
+        transitionToMainMenu();
     });
 }
 
@@ -83,8 +84,9 @@ if (btnEnterGame) {
 // --- 1. A JÁTÉK INDÍTÁSA GOMB ---
 if (btnPlay) {
     btnPlay.onclick = () => {
+        playSound('tap');
+        triggerHaptic(14);
         if (hearts > 0) {
-            // ÚJ: Átvezető animáció indítása a startLevel helyett
             triggerPreLevelSplash(selectedLevelToPlay);
         } else {
             alert("Nincs elég szíved! Várj vagy vegyél a boltban.");
@@ -93,11 +95,37 @@ if (btnPlay) {
 }
 
 // --- 2. GÖRDÍTÉS ÉS KIVÁLASZTÁS LOGIKA ---
+let carouselRafId = null;
+function updateCarouselScales() {
+    if (!levelButtonsContainer) return;
+    const containerRect = levelButtonsContainer.getBoundingClientRect();
+    if (containerRect.width === 0) return;
+    const containerCenter = containerRect.left + containerRect.width / 2;
+    const buttons = levelButtonsContainer.querySelectorAll('.level-btn');
+    const maxDist = Math.max(containerRect.width * 0.45, 160);
+
+    buttons.forEach((btn) => {
+        const rect = btn.getBoundingClientRect();
+        const btnCenter = rect.left + rect.width / 2;
+        const norm = Math.min(1, Math.abs(containerCenter - btnCenter) / maxDist);
+        const scale = 1.14 - norm * 0.24;
+        const opacity = 1 - norm * 0.28;
+        btn.style.setProperty('--carousel-scale', scale.toFixed(3));
+        btn.style.opacity = opacity.toFixed(3);
+    });
+}
+
 if (levelButtonsContainer) {
-    levelButtonsContainer.onscroll = () => {
+    levelButtonsContainer.addEventListener('scroll', () => {
+        if (!carouselRafId) {
+            carouselRafId = requestAnimationFrame(() => {
+                carouselRafId = null;
+                updateCarouselScales();
+            });
+        }
         clearTimeout(scrollTimeout);
-        scrollTimeout = setTimeout(detectCenteredLevel, 100);
-    };
+        scrollTimeout = setTimeout(detectCenteredLevel, 90);
+    }, { passive: true });
 }
 
 function detectCenteredLevel() {
@@ -167,7 +195,7 @@ function updateMenu() {
         starContainer.className = 'btn-stars';
         for (let i = 0; i < 3; i++) {
             let s = document.createElement('span');
-            s.innerHTML = '★';
+            s.innerHTML = renderIconImg('star', 'level-star-img', '');
             if (i < stars) s.classList.add('star-filled');
             starContainer.appendChild(s);
         }
@@ -187,8 +215,6 @@ function updateMenu() {
         } else {
             // Zárt
             btn.classList.add('level-locked');
-            // Zártnál lakat a szám helyett? (Opcionális)
-            // btn.querySelector('.level-number').innerHTML = '🔒';
         }
         
         btn.onclick = () => {
@@ -200,22 +226,18 @@ function updateMenu() {
         levelButtonsContainer.appendChild(btn);
     });
 
-    // Induláskor vagy frissítéskor a megfelelő gombra ugrunk
-    setTimeout(() => {
+    requestAnimationFrame(() => {
         const btns = levelButtonsContainer.querySelectorAll('.level-btn');
-        
-        // JAVÍTÁS: Ha a selectedLevelToPlay érvényes, oda ugorjunk, különben a maxOpen-re!
-        // Fontos: a selectedLevelToPlay nem lehet nagyobb a maxOpen-nél.
         let targetLevel = selectedLevelToPlay || maxOpen;
-        if (targetLevel > maxOpen) targetLevel = maxOpen; 
+        if (targetLevel > maxOpen) targetLevel = maxOpen;
 
         const startBtn = btns[targetLevel - 1];
-        
         if (startBtn) {
             startBtn.scrollIntoView({ behavior: 'auto', inline: 'center', block: 'nearest' });
             selectLevel(targetLevel, startBtn);
         }
-    }, 100);
+        updateCarouselScales();
+    });
 }
 
 // --- 4. CÉLOK MEGJELENÍTÉSE ---
@@ -234,7 +256,7 @@ function selectLevel(levelNum, btnElement) {
     // Fixált helyű Rekord kezelése
     let levelData = userProgress[levelNum] || { highScore: 0 };
     if (levelData.highScore > 0) {
-        badgeEl.innerHTML = `🏆 ${levelData.highScore}`;
+        badgeEl.innerHTML = `<svg class="trophy-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M7 6H4v2a3 3 0 0 0 3 3"/><path d="M17 6h3v2a3 3 0 0 1-3 3"/></svg> <span>${levelData.highScore}</span>`;
         badgeEl.classList.remove('hidden');
     } else {
         badgeEl.classList.add('hidden'); // Ha nincs rekord, eltűnik, de a helye megmarad!
@@ -243,9 +265,8 @@ function selectLevel(levelNum, btnElement) {
     let config = levelsConfig[levelNum - 1];
     config.goals.forEach(goal => {
         let goalSpan = document.createElement('div');
-        if (goal.type === 'glass') goalSpan.innerHTML = '🧊';
-        else if (goal.type === 'wall') goalSpan.innerHTML = '🧱';
-        else if (goal.type === 'collect') goalSpan.innerHTML = `${goal.target} x${goal.amount}`;
+        if (goal.type === 'glass' || goal.type === 'wall') goalSpan.innerHTML = renderGoalIconHTML(goal, 'goal-preview-img');
+        else if (goal.type === 'collect') goalSpan.innerHTML = `${renderGoalIconHTML(goal, 'goal-preview-img')} <span>x${goal.amount}</span>`;
         goalsContainer.appendChild(goalSpan);
     });
 
@@ -295,7 +316,7 @@ function updateHeartButtons() {
         const canBuy = starCurrency >= SHOP_PRICES.ONE_HEART && hearts < getMaxHearts();
         btnHeart.classList.toggle('disabled', !canBuy);
         btnHeart.disabled = !canBuy;
-        btnHeart.innerHTML = (hearts >= getMaxHearts()) ? "TELE" : `${SHOP_PRICES.ONE_HEART} ⭐`;
+        btnHeart.innerHTML = (hearts >= getMaxHearts()) ? "TELE" : `${SHOP_PRICES.ONE_HEART} ${renderIconImg('star', 'inline-star-img', 'csillag')}`;
     }
 
     const btnRefill = document.getElementById('btn-buy-refill');
@@ -315,7 +336,7 @@ function updateHeartButtons() {
             let minsLeft = Math.ceil((heartLimitExpiry - Date.now()) / 60000);
             btnLimit.innerHTML = `AKTÍV (${minsLeft}p)`;
         } else {
-            btnLimit.innerHTML = `${SHOP_PRICES.LIMIT_BOOST} ⭐`;
+            btnLimit.innerHTML = `${SHOP_PRICES.LIMIT_BOOST} ${renderIconImg('star', 'inline-star-img', 'csillag')}`;
         }
     }
 }
@@ -363,6 +384,8 @@ function buyItem(type) {
         saveProgress();
         updateShopUI();
         updateMainMenuUI();
+        if (typeof playSound === 'function') playSound('buy');
+        if (typeof triggerHaptic === 'function') triggerHaptic(15);
         console.log(`Sikeres vásárlás: ${type}. Jelenleg: ${boosters[type] || hearts}`);
     }
 }
@@ -370,65 +393,43 @@ function buyItem(type) {
 
 // --- KÉPERNYŐVÁLTÓ FUNKCIÓ ---
 function showScreen(screenElement) {
-    // Levesszük a fade-out-ot mindenről, ha esetleg rajta maradt
     [loadingScreen, startScreen, mainMenu, gameScreen, galleryScreen, shopOverlay, winScreen, confirmScreen, gameOverScreen, successOverlay, skipOverlay].forEach(s => {
-        if (s) {
+        if (s && s !== screenElement) {
+            clearTimeout(s._closeTimer);
             s.classList.add('hidden');
-            s.classList.remove('fade-out'); 
+            s.classList.remove('fade-out', 'screen-enter', 'overlay-entering', 'overlay-closing');
         }
     });
-    
+
     if (screenElement) {
-        screenElement.classList.remove('hidden', 'fade-out');
+        clearTimeout(screenElement._closeTimer);
+        screenElement.classList.remove('hidden', 'fade-out', 'overlay-closing');
+        screenElement.classList.remove('screen-enter');
+        void screenElement.offsetWidth;
+        screenElement.classList.add('screen-enter');
     }
 }
 
 
-// --- ÚJ: UNIVERZÁLIS ÁTVEZETŐ A PÁLYAVÁLASZTÓBA ---
+// --- GYORS, APP-SZERŰ ÁTMENET A FŐMENÜBE ---
 function transitionToMainMenu() {
-    // 1. Random tipp kiválasztása
-    const randomTip = loadingTips[Math.floor(Math.random() * loadingTips.length)];
-    document.getElementById('loading-tip-icon').innerHTML = randomTip.icon;
-    document.getElementById('loading-tip-title').innerHTML = randomTip.title;
-    document.getElementById('loading-tip-text').innerHTML = randomTip.text;
-
-    // 2. Beállítjuk a Loading Screent normál (tippes) módra
-    document.getElementById('loader-splash-content').classList.add('hidden');
-    document.getElementById('loader-tips-content').classList.remove('hidden');
-    
-    // 3. Megmutatjuk a töltőképernyőt
-    showScreen(loadingScreen);
-    
-    // 4. Elindítjuk a töltőcsíkot (Gyorsabb, mint indításkor, 800ms)
-    const transitionTime = 800; 
-    const bar = document.getElementById('loading-bar-fill');
-    bar.style.transition = 'none';
-    bar.style.width = '0%';
-    
-    setTimeout(() => {
-        bar.style.transition = `width ${transitionTime}ms linear`;
-        bar.style.width = '100%';
-    }, 50);
-
-    // 5. A töltés végén átváltunk a menüre
-    setTimeout(() => {
-        showScreen(mainMenu); // Először láthatóvá tesszük a menüt...
-        
-        // ...majd ha már látható, felépítjük és legörgetünk a jó helyre!
-        if (typeof updateMenu === 'function') updateMenu();
-        
-    }, transitionTime);
+    showScreen(mainMenu);
+    if (typeof updateMenu === 'function') updateMenu();
+    if (typeof updateMainMenuUI === 'function') updateMainMenuUI();
 }
 
 
 // --- ESEMÉNYKEZELŐK ---
 
 btnGallery.addEventListener('click', () => {
+    if (typeof playSound === 'function') playSound('tap');
+    if (typeof triggerHaptic === 'function') triggerHaptic(8);
     loadGallery();
     showScreen(galleryScreen);
 });
 
 btnBackGallery.addEventListener('click', () => {
+    if (typeof playSound === 'function') playSound('tap');
     showScreen(mainMenu);
 });
 
@@ -436,25 +437,24 @@ btnBackGallery.addEventListener('click', () => {
 
 if (btnBackMenu) {
     btnBackMenu.addEventListener('click', () => {
-        pauseGame(); 
+        if (typeof playSound === 'function') playSound('tap');
+        pauseGame();
 
         let config = levelsConfig[currentLevel - 1];
         let maxMoves = config ? config.moves : 0;
-        
+
         let hasActionTaken = (movesLeft < maxMoves) || hasUsedBooster;
 
         if (hasActionTaken && !isGameWon) {
             const penaltyText = document.querySelector('.heart-penalty-text');
             if (penaltyText) penaltyText.style.display = 'flex';
-            
-            if (confirmScreen) confirmScreen.classList.remove('hidden'); 
+
+            if (confirmScreen) openOverlay(confirmScreen);
         } else {
-            // Azonnali kilépés, mert semmi nem történt
             resumeGame();
-	    localStorage.removeItem('activeMatchState');
+            localStorage.removeItem('activeMatchState');
             if (typeof gameLoop !== 'undefined') clearInterval(gameLoop);
             transitionToMainMenu();
-            if (typeof updateMenu === 'function') updateMenu(); 
         }
     });
 }
@@ -462,31 +462,31 @@ if (btnBackMenu) {
 // Igen gomb (Kilépés + Szívvesztés)
 if (btnYes) {
     btnYes.onclick = () => {
-        resumeGame(); 
-        if (confirmScreen) confirmScreen.classList.add('hidden');
-        
-        // --- BÜNTETÉS (Szív levonása) ---
-        if (hearts > 0 && !isGameWon) {
-            hearts--;
-            if (hearts === getMaxHearts() - 1) {
-                lastHeartTime = Date.now();
+        if (typeof playSound === 'function') playSound('tap');
+        resumeGame();
+        closeOverlay(confirmScreen, () => {
+            if (hearts > 0 && !isGameWon) {
+                hearts--;
+                if (hearts === getMaxHearts() - 1) {
+                    lastHeartTime = Date.now();
+                }
+                saveProgress();
             }
-            saveProgress(); 
-        }
-        
-	localStorage.removeItem('activeMatchState');
 
-        if (typeof gameLoop !== 'undefined') clearInterval(gameLoop);
-        // ÚJ LOGIKA
-        transitionToMainMenu(); 
+            localStorage.removeItem('activeMatchState');
+            if (typeof gameLoop !== 'undefined') clearInterval(gameLoop);
+            transitionToMainMenu();
+        });
     };
 }
 
 // Nem gomb (Folytatás)
 if (btnNo) {
     btnNo.onclick = () => {
-        if (confirmScreen) confirmScreen.classList.add('hidden');
-        resumeGame(); // <--- JÁTÉK FOLYTATÁSA
+        if (typeof playSound === 'function') playSound('tap');
+        closeOverlay(confirmScreen, () => {
+            resumeGame();
+        });
     };
 }
 
@@ -495,23 +495,19 @@ if (btnNo) {
 // Újrapróbálom gomb
 if (btnGameOverRestart) {
     btnGameOverRestart.addEventListener('click', () => {
-        // Ha lenne szívünk, ellenőrizzük (bár a gameOver Screenen ez opcionális)
+        if (typeof playSound === 'function') playSound('tap');
         if (hearts > 0) {
-            gameOverScreen.classList.add('hidden');
-            
-            // Játék alaphelyzetbe állítása (vizuálisan is, bár a gridet újraépíti a startLevel)
-            score = 0;
-            if (typeof scoreDisplay !== 'undefined') scoreDisplay.innerHTML = score;
-
-            localStorage.removeItem('activeMatchState');
-            
-            // --- ÚJ: Elegáns Splash indítás a régi "nyers" startLevel helyett ---
-            triggerPreLevelSplash(currentLevel);
+            closeOverlay(gameOverScreen, () => {
+                score = 0;
+                if (typeof scoreDisplay !== 'undefined') scoreDisplay.innerHTML = score;
+                localStorage.removeItem('activeMatchState');
+                triggerPreLevelSplash(currentLevel);
+            });
         } else {
             alert("Nincs elég szíved az újrakezdéshez!");
-            // Visszadobjuk a menübe, ha nincs szíve
-            gameOverScreen.classList.add('hidden');
-            transitionToMainMenu();
+            closeOverlay(gameOverScreen, () => {
+                transitionToMainMenu();
+            });
         }
     });
 }
@@ -519,13 +515,12 @@ if (btnGameOverRestart) {
 // Vissza a menübe gomb
 if (btnGameOverMenu) {
     btnGameOverMenu.addEventListener('click', () => {
-        gameOverScreen.classList.add('hidden');
-        if (typeof gameLoop !== 'undefined') clearInterval(gameLoop);
-        
-	localStorage.removeItem('activeMatchState');
-
-        // ÚJ LOGIKA
-        transitionToMainMenu(); 
+        if (typeof playSound === 'function') playSound('tap');
+        closeOverlay(gameOverScreen, () => {
+            if (typeof gameLoop !== 'undefined') clearInterval(gameLoop);
+            localStorage.removeItem('activeMatchState');
+            transitionToMainMenu();
+        });
     });
 }
 
@@ -533,81 +528,90 @@ if (btnGameOverMenu) {
 const btnRestartFromWin = document.getElementById('btn-restart-from-win');
 if (btnRestartFromWin) {
     btnRestartFromWin.onclick = () => {
+        if (typeof playSound === 'function') playSound('tap');
         if (hearts > 0) {
             if (typeof gameLoop !== 'undefined') clearInterval(gameLoop);
-            winScreen.classList.add('hidden');
-            
-            // --- ÚJ: Itt is Splash-en keresztül indítjuk újra az adott pályát ---
-            triggerPreLevelSplash(currentLevel);
+            closeOverlay(winScreen, () => {
+                triggerPreLevelSplash(currentLevel);
+            });
         } else {
             alert("Nincs elég szíved az újrakezdéshez!");
-            winScreen.classList.add('hidden');
-            transitionToMainMenu();
+            closeOverlay(winScreen, () => {
+                transitionToMainMenu();
+            });
         }
     };
 }
 
-// --- ÚJ: PRE-LEVEL SPLASH LOGIKA ---
+// --- PRE-LEVEL SPLASH LOGIKA (Gyors, átkattintható + előtöltéssel) ---
 function triggerPreLevelSplash(levelNum) {
     const config = levelsConfig[levelNum - 1];
     if (!config) return;
 
-    // 1. Megmutatjuk a Loading Screent
-    showScreen(loadingScreen);
-    
-    // Átkapcsolunk a "Splash" nézetre (elrejtjük a tippeket)
-    document.getElementById('loader-tips-content').classList.add('hidden');
-    document.getElementById('loader-splash-content').classList.remove('hidden');
+    if (typeof preloadImage === 'function' && config.backgroundImage) {
+        preloadImage(config.backgroundImage);
+    }
 
-    // 2. Szövegek és adatok beállítása
+    showScreen(loadingScreen);
+
+    const brandEl = document.getElementById('loader-brand-content');
+    const tipsEl = document.getElementById('loader-tips-content');
+    const splashEl = document.getElementById('loader-splash-content');
+    if (brandEl) brandEl.classList.add('hidden');
+    if (tipsEl) tipsEl.classList.add('hidden');
+    if (splashEl) splashEl.classList.remove('hidden');
+
     document.getElementById('splash-level-number').innerHTML = `${levelNum}. Szint`;
     document.getElementById('splash-moves-count').innerHTML = config.moves;
 
-    // 3. Célok kártyáinak generálása
     const goalsContainer = document.getElementById('splash-goals');
     goalsContainer.innerHTML = '';
-    
-    // Kiszámoljuk az üvegeket és falakat (hasonlóan az updateGoalUI-hoz)
+
     let totalWalls = config.walls ? config.walls.length : 0;
     let totalGlass = 0;
     if (config.glassLayout) {
-        config.glassLayout.forEach(row => { for(let char of row) totalGlass += parseInt(char); });
+        config.glassLayout.forEach(row => { for (let char of row) totalGlass += parseInt(char); });
     }
 
     config.goals.forEach((goal, index) => {
-        let emoji = '', amount = 0;
-        if (goal.type === 'glass') { emoji = '🧊'; amount = totalGlass; }
-        else if (goal.type === 'wall') { emoji = '🧱'; amount = totalWalls; }
-        else if (goal.type === 'collect') { emoji = goal.target; amount = goal.amount; }
+        let iconHTML = '', amount = 0;
+        if (goal.type === 'glass') { iconHTML = renderGoalIconHTML(goal, 'splash-goal-img'); amount = totalGlass; }
+        else if (goal.type === 'wall') { iconHTML = renderGoalIconHTML(goal, 'splash-goal-img'); amount = totalWalls; }
+        else if (goal.type === 'collect') { iconHTML = renderGoalIconHTML(goal, 'splash-goal-img'); amount = goal.amount; }
 
         if (amount > 0) {
-            let delay = index * 0.15; // Lépcsőzetes beúszás
+            let delay = index * 0.1;
             goalsContainer.innerHTML += `
                 <div class="splash-goal-item" style="animation-delay: ${delay}s">
-                    <span class="splash-goal-emoji">${emoji}</span>
+                    <span class="splash-goal-emoji">${iconHTML}</span>
                     <span class="splash-goal-amount">x${amount}</span>
                 </div>
             `;
         }
     });
 
-    // 4. A háttérben Csendben felépítjük a pályát (A startLevel most nem fogja mutatni a gameScreen-t!)
-    startLevel(levelNum, true); 
+    startLevel(levelNum, true);
 
-    // 5. Várunk, majd elhalványítjuk a töltőképernyőt, és megmutatjuk a pályát
-    setTimeout(() => {
+    let finished = false;
+    const finishSplash = () => {
+        if (finished) return;
+        finished = true;
+        clearTimeout(autoTimer);
+        loadingScreen.removeEventListener('pointerdown', finishSplash);
         loadingScreen.classList.add('fade-out');
-        
+
         setTimeout(() => {
-            showScreen(gameScreen); // Átváltunk a kész pályára
-            
-            // Visszaállítjuk a Loading Screen-t az eredeti állapotába a következő alkalomra
-            document.getElementById('loader-tips-content').classList.remove('hidden');
-            document.getElementById('loader-splash-content').classList.add('hidden');
+            showScreen(gameScreen);
+            if (tipsEl) tipsEl.classList.remove('hidden');
+            if (splashEl) splashEl.classList.add('hidden');
             loadingScreen.classList.remove('fade-out');
-            
-        }, 400); // 400ms a fade-out hossza a CSS-ben
-    }, 2500); // 2.5 másodpercig nézheti a játékos a feladatot
+        }, 240);
+    };
+
+    const autoTimer = setTimeout(finishSplash, 1350);
+    setTimeout(() => {
+        if (!finished) loadingScreen.addEventListener('pointerdown', finishSplash, { once: true });
+    }, 280);
 }
 
 
@@ -715,22 +719,22 @@ function updateGoalUI() {
     }
 
     config.goals.forEach(goal => {
-        let emoji = '';
+        let iconHTML = '';
         let current = 0;
         let max = 1;
 
         if (goal.type === 'glass') {
-            emoji = '🧊';
+            iconHTML = renderGoalIconHTML(goal, 'hud-goal-img');
             max = totalGlass;
             let remaining = layerHealth.reduce((a, b) => a + b, 0);
             current = max - remaining;
         } else if (goal.type === 'wall') {
-            emoji = '🧱';
+            iconHTML = renderGoalIconHTML(goal, 'hud-goal-img');
             max = totalWalls;
             let remaining = squares.filter(sq => sq.classList.contains('wall')).length;
             current = max - remaining;
         } else if (goal.type === 'collect') {
-            emoji = goal.target;
+            iconHTML = renderGoalIconHTML(goal, 'hud-goal-img');
             max = goal.amount;
             current = collectedItems[goal.target] || 0;
         }
@@ -744,7 +748,7 @@ function updateGoalUI() {
         barWrapper.className = `goal-bar-wrapper ${isDone ? 'goal-completed' : ''}`;
         
         barWrapper.innerHTML = `
-            <div class="goal-emoji">${emoji}</div>
+            <div class="goal-emoji">${iconHTML}</div>
             <div class="goal-progress-bg">
                 <div class="goal-progress-fill" style="width: ${percent}%"></div>
                 <div class="goal-progress-text">
@@ -782,45 +786,62 @@ function loadGallery() {
     let completedLevels = Math.min(unlockedLevel - 1, levelsConfig.length);
 
     if (completedLevels <= 0) {
-        galleryContainer.innerHTML = '<p style="color: #666; font-size: 1.2rem; text-align:center; width:100%;">Még nincsenek emlékeid.<br>Teljesítsd az első pályát!</p>';
+        galleryContainer.innerHTML = `<div class="gallery-empty-card modal-card"><img class="gallery-empty-heart" src="assets/hearts/heart-pink.png" alt="" draggable="false"><p>Még nincsenek emlékeid.<br>Teljesítsd az első pályát!</p></div>`;
         return;
     }
 
     for (let i = 0; i < completedLevels; i++) {
         let levelNum = i + 1;
+        let isThreeStars = userProgress[levelNum] && userProgress[levelNum].stars === 3;
+
+        let card = document.createElement('div');
+        card.className = `gallery-card${isThreeStars ? ' gallery-gold-frame' : ''}`;
+
         let img = document.createElement('img');
         img.src = levelsConfig[i].backgroundImage;
         img.className = 'gallery-item';
-        
-        // --- ARANYKERET ELLENŐRZÉS ---
-        if (userProgress[levelNum] && userProgress[levelNum].stars === 3) {
-            img.classList.add('gallery-gold-frame');
-        }
+        img.alt = `${levelNum}. szint emléke`;
+
+        let label = document.createElement('span');
+        label.className = 'gallery-level-pill';
+        label.textContent = `${levelNum}. Szint`;
+
+        let badge = document.createElement('div');
+        badge.className = 'gallery-corner-badge';
+        badge.innerHTML = isThreeStars
+            ? renderIconImg('star', 'gallery-badge-icon', '3 csillag')
+            : `<img class="gallery-badge-icon" src="assets/hearts/heart-pink.png" alt="" draggable="false">`;
+
+        card.appendChild(img);
+        card.appendChild(label);
+        card.appendChild(badge);
 
         // --- NAGYÍTÁS (Lightbox) AKTIVÁLÁSA ---
-        img.addEventListener('click', () => {
+        card.addEventListener('click', () => {
             const lightboxImg = document.getElementById('lightbox-img');
             const lightbox = document.getElementById('lightbox');
-            
+
             if (lightboxImg && lightbox) {
+                if (typeof playSound === 'function') playSound('tap');
                 lightboxImg.src = img.src;
-                lightbox.classList.remove('hidden');
+                if (typeof openOverlay === 'function') openOverlay(lightbox);
+                else lightbox.classList.remove('hidden');
             }
         });
-        
-        galleryContainer.appendChild(img);
+
+        galleryContainer.appendChild(card);
     }
 }
 
 // --- LIGHTBOX BEZÁRÁSA ---
 document.getElementById('lightbox-close').addEventListener('click', () => {
-    document.getElementById('lightbox').classList.add('hidden');
+    closeOverlay(document.getElementById('lightbox'));
 });
 
 // Ha a sötét háttérre kattintasz, akkor is záródjon be
 document.getElementById('lightbox').addEventListener('click', (e) => {
     if (e.target.id === 'lightbox') {
-        document.getElementById('lightbox').classList.add('hidden');
+        closeOverlay(document.getElementById('lightbox'));
     }
 });
 

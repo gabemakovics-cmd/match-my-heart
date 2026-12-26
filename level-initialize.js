@@ -49,6 +49,47 @@ function clearAllEffects() {
     document.querySelectorAll('.lightning-beam, .shockwave, .giant-bomb-ghost, .single-bomb-ghost').forEach(el => el.remove());
 }
 
+let cascadeCombo = 0;
+let _boardStepScheduled = false;
+
+function scheduleBoardStep() {
+    if (_boardStepScheduled || isGamePaused || draggedSquare) return;
+    _boardStepScheduled = true;
+    requestAnimationFrame(() => {
+        _boardStepScheduled = false;
+        if (isGamePaused || draggedSquare || gameState !== 'IDLE') return;
+
+        if (needsSaving) {
+            saveCurrentMatchState();
+            needsSaving = false;
+        }
+
+        if (moveDown()) return;
+
+        checkMatches();
+
+        if (gameState === 'IDLE') {
+            checkGameOver();
+
+            if (movesLeft > 0 && !hasPossibleMove() && !isGameWon) {
+                gameState = 'LOCKED';
+
+                let toast = document.createElement('div');
+                toast.innerHTML = "Nincs több lépés! Átrendezés...";
+                toast.className = "shuffle-toast";
+                document.body.appendChild(toast);
+
+                setGameTimeout(() => {
+                    shuffleBoard();
+                    toast.remove();
+                    gameState = 'IDLE';
+                    scheduleBoardStep();
+                }, 1500);
+            }
+        }
+    });
+}
+
 function startGame(isResuming = false) { // Kap egy paramétert
     isGameWon = false;
     isPausedForWin = false;
@@ -56,6 +97,7 @@ function startGame(isResuming = false) { // Kap egy paramétert
 
     gameState = 'IDLE';
     activeProcesses = 0;
+    cascadeCombo = 0;
 
     // CSAK AKKOR nullázunk, ha nem mentésből jövünk!
     if (!isResuming) {
@@ -80,51 +122,14 @@ function startGame(isResuming = false) { // Kap egy paramétert
     if (successOverlay) successOverlay.classList.add('hidden');
     if (skipOverlay) skipOverlay.classList.add('hidden');
 
+    if (typeof gameLoop !== 'undefined') clearInterval(gameLoop);
     gameLoop = window.setInterval(function() {
-	// Ha szünet van, azonnal kilépünk, a motor nem dolgozik
-        if (isGamePaused) return;
-	
-        // CSAK AKKOR csinálunk bármit, ha a játékos éppen nem húz semmit
-        if (draggedSquare) return;
-
-        // Ha a játék nyugalmi állapotban van (IDLE), megnézzük, kell-e esnie valaminek
+        if (isGamePaused || draggedSquare) return;
         if (gameState === 'IDLE') {
-
-	    if (needsSaving) {
-                saveCurrentMatchState();
-                needsSaving = false; // Visszakapcsoljuk a jelzőt
-            }
-
-            if (moveDown()) {
-                // Ha a moveDown true-val tér vissza, elindult a mozgás, 
-                // a gameState BUSY-ra váltott a moveDown-on belül.
-                return; 
-            }
-            
-            // Ha nem indult mozgás, nézzük meg, vannak-e új párok
-            checkMatches();
-            
-            // Ha még mindig IDLE (nem találtunk párt sem), jöhet a többi ellenőrzés
-            if (gameState === 'IDLE') {
-                checkGameOver();
-                
-                if (movesLeft > 0 && !hasPossibleMove() && !isGameWon) {
-                    gameState = 'LOCKED'; // Teljes zár a keverés alatt
-                    
-                    let toast = document.createElement('div');
-                    toast.innerHTML = "Nincs több lépés! Átrendezés...";
-                    toast.className = "shuffle-toast";
-                    document.body.appendChild(toast);
-                    
-                    setGameTimeout(() => {
-                        shuffleBoard();
-                        toast.remove();
-                        gameState = 'IDLE';
-                    }, 1500);
-                }
-            }
+            scheduleBoardStep();
         }
-    }, 100);
+    }, 120);
+    scheduleBoardStep();
 }
 
 
@@ -193,16 +198,16 @@ function createBoard() {
     for (let i = 0; i < width * width; i++) {
         // A katalógus alapján döntjük el, mi legyen fal
         let isWall = config.walls.includes(i);
-        let randomEmoji = '';
+        let randomCandy = '';
         
         if (!isWall) {
-            randomEmoji = candyEmojis[Math.floor(Math.random() * config.colors)];
+            randomCandy = candyColors[Math.floor(Math.random() * config.colors)];
             
             let preventRow = false;
-            if (i % width > 1 && squares[i-1] && squares[i-1].innerHTML === randomEmoji && squares[i-2] && squares[i-2].innerHTML === randomEmoji) preventRow = true;
+            if (i % width > 1 && squares[i-1] && getCandyType(squares[i-1]) === randomCandy && squares[i-2] && getCandyType(squares[i-2]) === randomCandy) preventRow = true;
             
             let preventCol = false;
-            if (i >= width * 2 && squares[i-width] && squares[i-width].innerHTML === randomEmoji && squares[i-width*2] && squares[i-width*2].innerHTML === randomEmoji) preventCol = true;
+            if (i >= width * 2 && squares[i-width] && getCandyType(squares[i-width]) === randomCandy && squares[i-width*2] && getCandyType(squares[i-width*2]) === randomCandy) preventCol = true;
 
             if (preventRow || preventCol) {
                 i--;
@@ -216,12 +221,12 @@ function createBoard() {
         
         // FONTOS: Itt már NEM adunk hozzá glass osztályokat, mert azokat külön leraktuk az 'A' lépésben!
 
-        // Tartalom beállítása: Fal vagy Emoji
+        // Tartalom beállítása: Fal vagy Szív
         if (isWall) {
             square.classList.add('wall');
             square.innerHTML = '';
         } else {
-            square.innerHTML = randomEmoji;
+            square.innerHTML = renderCandyHTML(randomCandy);
         }
 
         square.addEventListener('pointerdown', handlePointerDown);
@@ -245,19 +250,18 @@ function updateGlassDisplay() {
 
 //Az üveg sebezése és a kinézet frissítése
 function damageLayer(idx) {
-    // Ellenőrizzük, hogy van-e ott üveg egyáltalán
     if (layerHealth[idx] > 0) {
         layerHealth[idx]--;
-        
-        // Fontos: Most már a glassSquares tömbből kérjük le a fix elemet!
-        let glassTile = glassSquares[idx]; 
-        
-        // Frissítjük a kinézetét a hátralévő életerő alapján
+
+        let glassTile = glassSquares[idx];
         glassTile.classList.remove('glass-2', 'glass-1');
 
         if (layerHealth[idx] === 1) {
             glassTile.classList.add('glass-1');
-        } 
-        // Ha 0, nem kap osztályt, így láthatóvá válik a háttérkép
+        }
+
+        if (typeof spawnPopParticles === 'function') {
+            spawnPopParticles(idx, 'ice');
+        }
     }
 }

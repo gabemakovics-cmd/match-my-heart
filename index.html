@@ -23,8 +23,8 @@
 
 <div id="loading-screen" class="screen">
     <div class="loader-content" id="loader-brand-content">
-        <h1 class="brand-title">Match<br>My Heart</h1>
-        <div class="brand-heart">❤️</div>
+        <img class="hero-logo-img" src="assets/ui/logo-ribbon.png" alt="Match My Heart" draggable="false">
+        <div class="brand-heart"><img class="ui-icon-img brand-heart-img" src="assets/icons/life-heart.png" alt="Match My Heart" draggable="false"></div>
         <div class="loading-bar-container">
             <div class="loading-bar-fill" id="brand-loading-bar-fill"></div>
         </div>
@@ -33,7 +33,7 @@
 
     <div class="loader-content hidden" id="loader-tips-content">
         <div class="tip-container">
-            <div class="tip-icon" id="loading-tip-icon">🚀</div>
+            <div class="tip-icon" id="loading-tip-icon"><img class="ui-icon-img tip-icon-img" src="assets/icons/rocket.png" alt="Rakéta" draggable="false"></div>
             <h2 id="loading-tip-title">Rakéta</h2>
             <p id="loading-tip-text">Húzz össze 4 cukorkát egy sorban vagy oszlopban a létrehozásához!</p>
         </div>
@@ -56,46 +56,61 @@
 
 <div id="start-screen" class="screen hidden">
     <div class="start-content">
-        <h1 class="main-title">Match<br>My Heart</h1>
-        <button id="btn-enter-game" class="win-action-btn primary-btn start-btn">▶</button>
+        <img class="hero-logo-img" src="assets/ui/logo-ribbon.png" alt="Match My Heart" draggable="false">
+        <button id="btn-enter-game" class="img-ui-btn start-img-btn" aria-label="Játék">
+            <img src="assets/ui/btn-play.png" alt="Játék" draggable="false">
+        </button>
     </div>
 </div>
 
-<div id="main-menu" class="screen">
+<div id="main-menu" class="screen hidden">
     <div class="menu-header-container">
         <div class="menu-top-bar">
             <div class="stat-box heart-box">
-                <span class="stat-icon">❤️</span>
+                <span class="stat-icon"><img class="ui-icon-img stat-icon-img" src="assets/icons/life-heart.png" alt="Szív" draggable="false"></span>
                 <span id="menu-hearts-count">5</span>
                 <span id="menu-hearts-timer" class="hidden">09:59</span>
             </div>
             
             <div class="stat-box star-box">
-                <span class="stat-icon">⭐</span>
+                <span class="stat-icon"><img class="ui-icon-img stat-icon-img" src="assets/icons/star.png" alt="Csillag" draggable="false"></span>
                 <span id="menu-star-currency">0</span>
             </div>
         </div>
-        <h1 class="menu-title">Match My Heart</h1>
+
+        <h1 class="menu-title-wrap">
+            <img class="menu-logo-img" src="assets/ui/logo-ribbon.png" alt="Match My Heart" draggable="false">
+        </h1>
+
+        <div class="menu-banner-wrap">
+            <img class="menu-banner-img" src="assets/ui/banner-palyak.png" alt="Pályák" draggable="false">
+        </div>
     </div>
 
     <div class="level-buttons"></div>
 
     <div id="level-info-panel" class="hidden">
         <div class="highscore-badge-container">
-            <div id="menu-highscore-badge" class="highscore-badge hidden">🏆 0</div>
+            <div id="menu-highscore-badge" class="highscore-badge hidden">0</div>
         </div>
         <div id="info-goals" class="goal-preview"></div>
     </div>
 
     <div class="bottom-nav-bar">
-        <button id="btn-open-shop" class="nav-btn shop-btn">🛒</button>
-        <button id="btn-play" class="play-btn">▶</button>
-        <button id="btn-gallery" class="nav-btn gallery-btn">🖼️</button>
+        <button id="btn-open-shop" class="img-ui-btn nav-img-btn" aria-label="Bolt">
+            <img src="assets/ui/btn-shop.png" alt="Bolt" draggable="false">
+        </button>
+        <button id="btn-play" class="img-ui-btn play-img-btn" aria-label="Játék">
+            <img src="assets/ui/btn-play.png" alt="Játék" draggable="false">
+        </button>
+        <button id="btn-gallery" class="img-ui-btn nav-img-btn" aria-label="Galéria">
+            <img src="assets/ui/btn-gallery.png" alt="Galéria" draggable="false">
+        </button>
     </div>
 </div>
 
 <div id="shop-overlay" class="screen hidden overlay">
-    <div class="shop-container">
+    <div class="shop-container modal-card">
         <div class="shop-header">
             <h2>Varázs Bolt</h2>
             <button id="btn-close-shop" class="close-btn">✖</button>
@@ -107,34 +122,34 @@
         </div>
 
         <div class="shop-balance-display">
-            Egyenleg: <span id="shop-stars-value">0</span> ⭐
+            Egyenleg: <span id="shop-stars-value">0</span> <img class="ui-icon-img inline-star-img" src="assets/icons/star.png" alt="csillag" draggable="false">
         </div>
 
         <div id="shop-tab-lives" class="shop-content-group">
             <div class="shop-items-grid">
                 <div class="shop-item">
-                    <div class="item-icon">❤️</div>
+                    <div class="item-icon"><img class="ui-icon-img shop-item-img" src="assets/icons/life-heart.png" alt="Szív" draggable="false"></div>
                     <div class="item-details">
                         <h3>+1 Szív</h3>
                         <p>Azonnali töltés</p>
                     </div>
-                    <button id="btn-buy-heart" class="buy-btn" onclick="buyItem('heart')">5 ⭐</button>
+                    <button id="btn-buy-heart" class="buy-btn" onclick="buyItem('heart')">5 <img class="ui-icon-img inline-star-img" src="assets/icons/star.png" alt="csillag" draggable="false"></button>
                 </div>
                 <div class="shop-item">
-                    <div class="item-icon">💖</div>
+                    <div class="item-icon"><img class="ui-icon-img shop-item-img" src="assets/icons/life-heart.png" alt="Tele szív" draggable="false"></div>
                     <div class="item-details">
                         <h3>Tele Szív</h3>
                         <p>Maxra töltés</p>
                     </div>
-                    <button id="btn-buy-refill" class="buy-btn" onclick="buyItem('refill')">20 ⭐</button>
+                    <button id="btn-buy-refill" class="buy-btn" onclick="buyItem('refill')">20 <img class="ui-icon-img inline-star-img" src="assets/icons/star.png" alt="csillag" draggable="false"></button>
                 </div>
                 <div class="shop-item premium-item">
-                    <div class="item-icon">💞</div>
+                    <div class="item-icon"><img class="ui-icon-img shop-item-img" src="assets/icons/life-heart.png" alt="Limit 8" draggable="false"></div>
                     <div class="item-details">
                         <h3>Limit: 8</h3>
                         <p>1 óráig tart</p>
                     </div>
-                    <button id="btn-buy-limit" class="buy-btn gold-btn" onclick="buyItem('limit')">50 ⭐</button>
+                    <button id="btn-buy-limit" class="buy-btn gold-btn" onclick="buyItem('limit')">50 <img class="ui-icon-img inline-star-img" src="assets/icons/star.png" alt="csillag" draggable="false"></button>
                 </div>
             </div>
         </div>
@@ -142,48 +157,48 @@
         <div id="shop-tab-boosters" class="shop-content-group hidden">
             <div class="shop-items-grid">
                 <div class="shop-item">
-                    <div class="item-icon">🔨</div>
+                    <div class="item-icon"><img class="ui-icon-img shop-item-img" src="assets/icons/hammer.png" alt="Kalapács" draggable="false"></div>
                     <div class="item-details">
                         <h3>Kalapács</h3>
                         <p>Készlet: <span id="count-hammer">0</span> db</p>
                     </div>
-                    <button id="btn-buy-hammer" class="buy-btn" onclick="buyItem('hammer')">15 ⭐</button>
+                    <button id="btn-buy-hammer" class="buy-btn" onclick="buyItem('hammer')">15 <img class="ui-icon-img inline-star-img" src="assets/icons/star.png" alt="csillag" draggable="false"></button>
                 </div>
 
                 <div class="shop-item">
-                    <div class="item-icon">🌬️</div>
+                    <div class="item-icon"><img class="ui-icon-img shop-item-img" src="assets/icons/rowclear.png" alt="Szélvihar" draggable="false"></div>
                     <div class="item-details">
                         <h3>Szélvihar</h3>
                         <p>Készlet: <span id="count-rowClear">0</span> db</p>
                     </div>
-                    <button id="btn-buy-rowClear" class="buy-btn" onclick="buyItem('rowClear')">25 ⭐</button>
+                    <button id="btn-buy-rowClear" class="buy-btn" onclick="buyItem('rowClear')">25 <img class="ui-icon-img inline-star-img" src="assets/icons/star.png" alt="csillag" draggable="false"></button>
                 </div>
 
                 <div class="shop-item">
-                    <div class="item-icon">☄️</div>
+                    <div class="item-icon"><img class="ui-icon-img shop-item-img" src="assets/icons/colclear.png" alt="Meteor" draggable="false"></div>
                     <div class="item-details">
                         <h3>Meteor</h3>
                         <p>Készlet: <span id="count-colClear">0</span> db</p>
                     </div>
-                    <button id="btn-buy-colClear" class="buy-btn" onclick="buyItem('colClear')">25 ⭐</button>
+                    <button id="btn-buy-colClear" class="buy-btn" onclick="buyItem('colClear')">25 <img class="ui-icon-img inline-star-img" src="assets/icons/star.png" alt="csillag" draggable="false"></button>
                 </div>
 
                 <div class="shop-item">
-                    <div class="item-icon">🔃</div>
+                    <div class="item-icon"><img class="ui-icon-img shop-item-img" src="assets/icons/freeswap.png" alt="Ingyen csere" draggable="false"></div>
                     <div class="item-details">
                         <h3>Ingyen Csere</h3>
                         <p>Készlet: <span id="count-freeSwap">0</span> db</p>
                     </div>
-                    <button id="btn-buy-freeSwap" class="buy-btn" onclick="buyItem('freeSwap')">20 ⭐</button>
+                    <button id="btn-buy-freeSwap" class="buy-btn" onclick="buyItem('freeSwap')">20 <img class="ui-icon-img inline-star-img" src="assets/icons/star.png" alt="csillag" draggable="false"></button>
                 </div>
 
                 <div class="shop-item">
-                    <div class="item-icon">🔀</div>
+                    <div class="item-icon"><img class="ui-icon-img shop-item-img" src="assets/icons/shuffle.png" alt="Keverés" draggable="false"></div>
                     <div class="item-details">
                         <h3>Keverés</h3>
                         <p>Készlet: <span id="count-shuffle">0</span> db</p>
                     </div>
-                    <button id="btn-buy-shuffle" class="buy-btn" onclick="buyItem('shuffle')">10 ⭐</button>
+                    <button id="btn-buy-shuffle" class="buy-btn" onclick="buyItem('shuffle')">10 <img class="ui-icon-img inline-star-img" src="assets/icons/star.png" alt="csillag" draggable="false"></button>
                 </div>
             </div>
         </div>
@@ -192,10 +207,14 @@
 
 
     <div id="gallery-screen" class="screen hidden">
-        <h1>Emlékeink</h1>
+        <div class="gallery-header">
+            <img class="gallery-banner-img" src="assets/ui/banner-emlekeink.png" alt="Emlékeink" draggable="false">
+            <button id="btn-back-from-gallery" class="img-ui-btn gallery-back-img-btn" aria-label="Vissza a menübe">
+                <img src="assets/ui/btn-menu.png" alt="Menü" draggable="false">
+            </button>
+        </div>
         <div id="gallery-container" class="gallery-grid">
-            </div>
-        <button id="btn-back-from-gallery" class="gallery-btn">☰</button>
+        </div>
     </div>
 
     <div id="lightbox" class="hidden">
@@ -208,15 +227,17 @@
     <div class="game-container">
         
         <div id="game-top-bar">
-            <button id="btn-back-menu" class="game-top-btn">☰</button>
+            <button id="btn-back-menu" class="img-ui-btn menu-circle-img-btn" aria-label="Menü">
+                <img src="assets/ui/btn-menu.png" alt="Menü" draggable="false">
+            </button>
             
             <div class="score-star-container">
 		<div class="score-text" id="score-text">0</div>
                 <div class="score-progress-bg">
                     <div class="score-progress-fill" id="score-fill"></div>
-                    <div class="star-marker" id="star-marker-1">★</div>
-                    <div class="star-marker" id="star-marker-2">★</div>
-                    <div class="star-marker" id="star-marker-3">★</div>
+                    <div class="star-marker" id="star-marker-1"><img class="ui-icon-img star-marker-img" src="assets/icons/star.png" alt="★" draggable="false"></div>
+                    <div class="star-marker" id="star-marker-2"><img class="ui-icon-img star-marker-img" src="assets/icons/star.png" alt="★" draggable="false"></div>
+                    <div class="star-marker" id="star-marker-3"><img class="ui-icon-img star-marker-img" src="assets/icons/star.png" alt="★" draggable="false"></div>
                 </div>
             </div>
         </div>
@@ -226,23 +247,23 @@
 
 <div class="booster-bar">
     <div class="booster-item" id="b-hammer" onclick="useBooster('hammer')">
-        <div class="booster-icon">🔨</div>
+        <div class="booster-icon"><img class="ui-icon-img booster-icon-img" src="assets/icons/hammer.png" alt="Kalapács" draggable="false"></div>
         <div class="booster-count" id="b-count-hammer">0</div>
     </div>
     <div class="booster-item" id="b-rowClear" onclick="useBooster('rowClear')">
-        <div class="booster-icon">🌬️</div>
+        <div class="booster-icon"><img class="ui-icon-img booster-icon-img" src="assets/icons/rowclear.png" alt="Szélvihar" draggable="false"></div>
         <div class="booster-count" id="b-count-rowClear">0</div>
     </div>
     <div class="booster-item" id="b-colClear" onclick="useBooster('colClear')">
-        <div class="booster-icon">☄️</div>
+        <div class="booster-icon"><img class="ui-icon-img booster-icon-img" src="assets/icons/colclear.png" alt="Meteor" draggable="false"></div>
         <div class="booster-count" id="b-count-colClear">0</div>
     </div>
     <div class="booster-item" id="b-freeSwap" onclick="useBooster('freeSwap')">
-        <div class="booster-icon">🔃</div>
+        <div class="booster-icon"><img class="ui-icon-img booster-icon-img" src="assets/icons/freeswap.png" alt="Ingyen csere" draggable="false"></div>
         <div class="booster-count" id="b-count-freeSwap">0</div>
     </div>
     <div class="booster-item" id="b-shuffle" onclick="useBooster('shuffle')">
-        <div class="booster-icon">🌀</div>
+        <div class="booster-icon"><img class="ui-icon-img booster-icon-img" src="assets/icons/shuffle.png" alt="Keverés" draggable="false"></div>
         <div class="booster-count" id="b-count-shuffle">0</div>
     </div>
 </div>
@@ -261,10 +282,10 @@
 </div>
 
     <div id="confirm-screen" class="screen hidden overlay">
-        <div class="confirm-box">
+        <div class="confirm-box modal-card">
             <h2>Biztosan kilépsz?</h2>
             <p>A jelenlegi haladásod elvész ezen a pályán.</p>
-	    <p class="heart-penalty-text">-1 <span class="stat-icon">❤️</span></p>
+	    <p class="heart-penalty-text">-1 <span class="stat-icon"><img class="ui-icon-img inline-heart-img" src="assets/icons/life-heart.png" alt="szív" draggable="false"></span></p>
             <div class="confirm-buttons">
                 <button id="btn-confirm-yes" class="win-action-btn secondary-btn">Igen</button>
                 <button id="btn-confirm-no" class="win-action-btn primary-btn">Nem</button>
@@ -280,47 +301,78 @@
 
 <div id="win-screen" class="hidden">
     
-    <div class="win-modal">
-        <h2 id="win-message">Győzelem!</h2>
+    <div class="win-modal modal-card">
+        <img class="modal-logo-img" src="assets/ui/logo-ribbon.png" alt="Match My Heart" draggable="false">
 
-        <div class="win-image-container">
-            <img id="win-image" src="" alt="Megnyert pálya képe">
+        <div class="win-title-row">
+            <svg class="win-burst win-burst-left" viewBox="0 0 26 28" fill="none" aria-hidden="true">
+                <path d="M22 6L6 2M22 14L3 14M22 22L7 26" stroke="#EAB88D" stroke-width="3.2" stroke-linecap="round"/>
+            </svg>
+            <h2 id="win-message">Ügyes vagy!</h2>
+            <svg class="win-burst win-burst-right" viewBox="0 0 26 28" fill="none" aria-hidden="true">
+                <path d="M4 6L20 2M4 14L23 14M4 22L19 26" stroke="#EAB88D" stroke-width="3.2" stroke-linecap="round"/>
+            </svg>
+        </div>
+
+        <div class="win-photo-stage">
+            <img class="win-sprig win-sprig-left" src="assets/ui/leaf-sprig.png" alt="" draggable="false">
+
+            <div class="win-image-wrap">
+                <div class="win-image-container">
+                    <img id="win-image" src="" alt="Megnyert pálya képe">
+                </div>
+                <div class="win-photo-heart-badge" aria-hidden="true">
+                    <img src="assets/hearts/heart-pink.png" alt="" draggable="false">
+                </div>
+            </div>
+
+            <img class="win-sprig win-sprig-right" src="assets/ui/leaf-sprig.png" alt="" draggable="false">
         </div>
 
         <div class="win-stats-container">
             <div class="win-stars">
                 <div class="win-star-wrapper" id="win-star-wrap-1">
-                    <span class="win-star-bg">⭐</span>
-                    <span class="win-star-fill" id="win-star-fill-1">⭐</span>
+                    <span class="win-star-bg"><img class="ui-icon-img win-star-img" src="assets/icons/star.png" alt="csillag" draggable="false"></span>
+                    <span class="win-star-fill" id="win-star-fill-1"><img class="ui-icon-img win-star-img" src="assets/icons/star.png" alt="csillag" draggable="false"></span>
                 </div>
                 <div class="win-star-wrapper" id="win-star-wrap-2">
-                    <span class="win-star-bg">⭐</span>
-                    <span class="win-star-fill" id="win-star-fill-2">⭐</span>
+                    <span class="win-star-bg"><img class="ui-icon-img win-star-img" src="assets/icons/star.png" alt="csillag" draggable="false"></span>
+                    <span class="win-star-fill" id="win-star-fill-2"><img class="ui-icon-img win-star-img" src="assets/icons/star.png" alt="csillag" draggable="false"></span>
                 </div>
                 <div class="win-star-wrapper" id="win-star-wrap-3">
-                    <span class="win-star-bg">⭐</span>
-                    <span class="win-star-fill" id="win-star-fill-3">⭐</span>
+                    <span class="win-star-bg"><img class="ui-icon-img win-star-img" src="assets/icons/star.png" alt="csillag" draggable="false"></span>
+                    <span class="win-star-fill" id="win-star-fill-3"><img class="ui-icon-img win-star-img" src="assets/icons/star.png" alt="csillag" draggable="false"></span>
                 </div>
             </div>
             <div class="win-score-text" id="win-score-display">0</div>
         </div>
 
         <div class="win-buttons">
-            <button id="btn-back-from-win" class="win-action-btn secondary-btn">🏠</button>
-            <button id="btn-restart-from-win" class="win-action-btn secondary-btn">🔄</button>
-            <button id="next-level-btn" class="win-action-btn primary-btn hidden">▶</button>
+            <button id="btn-back-from-win" class="img-ui-btn win-img-btn" aria-label="Főmenü">
+                <img src="assets/ui/btn-home.png" alt="Főmenü" draggable="false">
+            </button>
+            <button id="btn-restart-from-win" class="img-ui-btn win-img-btn" aria-label="Újra">
+                <img src="assets/ui/btn-restart.png" alt="Újra" draggable="false">
+            </button>
+            <button id="next-level-btn" class="img-ui-btn win-next-img-btn hidden" aria-label="Következő">
+                <img src="assets/ui/btn-play.png" alt="Következő" draggable="false">
+            </button>
         </div>
     </div>
 
 </div>
 
 <div id="game-over-screen" class="screen hidden">
-    <div class="confirm-box">
+    <div class="confirm-box modal-card">
         <h2>Sajnos nem sikerült!</h2>
         <p>Elfogyott a lépésed. Megpróbálod újra?</p>
         <div class="confirm-buttons">
-            <button id="btn-gameover-menu" class="win-action-btn secondary-btn">☰</button>
-            <button id="btn-gameover-restart" class="win-action-btn primary-btn" style="animation: none;">⟳</button>
+            <button id="btn-gameover-menu" class="img-ui-btn gameover-menu-img-btn" aria-label="Menü">
+                <img src="assets/ui/btn-menu.png" alt="Menü" draggable="false">
+            </button>
+            <button id="btn-gameover-restart" class="img-ui-btn gameover-img-btn" style="animation: none;" aria-label="Újra">
+                <img src="assets/ui/btn-restart.png" alt="Újra" draggable="false">
+            </button>
         </div>
     </div>
 </div>

@@ -1,7 +1,178 @@
     let draggedSquare = null;
     let targetSquare = null;
+    let selectedSquare = null;
     let startX = 0, startY = 0;
     let dragDirection = null;
+
+function clearSelectedSquare() {
+    if (selectedSquare) {
+        selectedSquare.classList.remove('candy-selected');
+        selectedSquare = null;
+    }
+}
+
+function areAdjacent(idxA, idxB) {
+    const rA = Math.floor(idxA / width), cA = idxA % width;
+    const rB = Math.floor(idxB / width), cB = idxB % width;
+    return (Math.abs(rA - rB) + Math.abs(cA - cB)) === 1;
+}
+
+function animateSwap(sqA, sqB, callback) {
+    const rA = Math.floor(parseInt(sqA.id) / width), cA = parseInt(sqA.id) % width;
+    const rB = Math.floor(parseInt(sqB.id) / width), cB = parseInt(sqB.id) % width;
+    const cellSize = sqA.getBoundingClientRect().width || 45;
+    const dx = (cB - cA) * cellSize;
+    const dy = (rB - rA) * cellSize;
+
+    gameState = 'BUSY';
+    activeProcesses++;
+
+    sqA.classList.remove('snap-back');
+    sqB.classList.remove('snap-back');
+    sqA.classList.add('swap-slide');
+    sqB.classList.add('swap-slide');
+    sqA.style.zIndex = 100;
+    sqB.style.zIndex = 50;
+    sqA.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+    sqB.style.transform = `translate3d(${-dx}px, ${-dy}px, 0)`;
+
+    setGameTimeout(() => {
+        sqA.classList.remove('swap-slide');
+        sqB.classList.remove('swap-slide');
+        sqA.style.transition = 'none';
+        sqB.style.transition = 'none';
+        sqA.style.transform = '';
+        sqB.style.transform = '';
+        sqA.style.zIndex = '';
+        sqB.style.zIndex = '';
+        void grid.offsetWidth;
+        sqA.style.transition = '';
+        sqB.style.transition = '';
+
+        activeProcesses--;
+        if (activeProcesses <= 0) {
+            activeProcesses = 0;
+            gameState = 'IDLE';
+        }
+
+        callback();
+    }, 150);
+}
+
+function executeAttemptedSwap(sqA, sqB) {
+    if (!sqA || !sqB) return;
+    if (typeof cascadeCombo !== 'undefined') cascadeCombo = 0;
+
+    let htmlA = sqA.innerHTML;
+    let htmlB = sqB.innerHTML;
+
+    let isAHoriz = htmlA.includes('power-bg-h');
+    let isAVert = htmlA.includes('power-bg-v');
+    let isABomb = htmlA.includes('power-bg-bomb');
+    let isAColorBomb = htmlA.includes('power-bg-colorbomb');
+    let isAPowerup = isAHoriz || isAVert || isABomb || isAColorBomb;
+
+    let isBHoriz = htmlB.includes('power-bg-h');
+    let isBVert = htmlB.includes('power-bg-v');
+    let isBBomb = htmlB.includes('power-bg-bomb');
+    let isBColorBomb = htmlB.includes('power-bg-colorbomb');
+    let isBPowerup = isBHoriz || isBVert || isBBomb || isBColorBomb;
+
+    let typeA = isAColorBomb ? 'colorbomb' : (isABomb ? 'bomb' : (isAHoriz ? 'horiz' : 'vert'));
+    let typeB = isBColorBomb ? 'colorbomb' : (isBBomb ? 'bomb' : (isBHoriz ? 'horiz' : 'vert'));
+
+    if (typeof playSound === 'function') playSound('swap');
+    if (typeof triggerHaptic === 'function') triggerHaptic(8);
+
+    // A: POWERUP KOMBÓ
+    if (isAPowerup && isBPowerup) {
+        animateSwap(sqA, sqB, () => {
+            deductMove();
+            if (activeBooster === 'freeSwap') executeBoosterEffect(parseInt(sqB.id));
+            lastSwapped = [parseInt(sqA.id), parseInt(sqB.id)];
+            damageLayer(lastSwapped[0]);
+            damageLayer(lastSwapped[1]);
+            sqA.innerHTML = '';
+            sqB.innerHTML = '';
+            triggerCombo(parseInt(sqB.id), typeA, typeB);
+            if (typeof movesDisplay !== 'undefined') movesDisplay.innerHTML = movesLeft;
+        });
+        return;
+    }
+
+    // B: SZIMPLA POWERUP AKTIVÁLÁS
+    if (isAPowerup || isBPowerup) {
+        animateSwap(sqA, sqB, () => {
+            deductMove();
+            if (activeBooster === 'freeSwap') executeBoosterEffect(parseInt(sqB.id));
+            sqA.innerHTML = htmlB;
+            sqB.innerHTML = htmlA;
+            if (isAColorBomb) triggerExplosion(parseInt(sqB.id), 'colorbomb', htmlB);
+            else if (isAPowerup) triggerExplosion(parseInt(sqB.id), typeA);
+            if (isBColorBomb) triggerExplosion(parseInt(sqA.id), 'colorbomb', htmlA);
+            else if (isBPowerup) triggerExplosion(parseInt(sqA.id), typeB);
+            if (typeof movesDisplay !== 'undefined') movesDisplay.innerHTML = movesLeft;
+        });
+        return;
+    }
+
+    // C: NORMÁL CUKORKA CSERE
+    animateSwap(sqA, sqB, () => {
+        sqA.innerHTML = htmlB;
+        sqB.innerHTML = htmlA;
+
+        let idxA = parseInt(sqA.id);
+        let idxB = parseInt(sqB.id);
+
+        if (isSquareInMatch(idxA) || isSquareInMatch(idxB) || isNextSwapFree) {
+            lastSwapped = [idxA, idxB];
+            deductMove();
+            if (activeBooster === 'freeSwap') executeBoosterEffect(idxA);
+            if (typeof movesDisplay !== 'undefined') movesDisplay.innerHTML = movesLeft;
+            checkMatches();
+        } else {
+            // Érvénytelen csere: vissza-csúszás + rázás
+            if (typeof playSound === 'function') playSound('invalid');
+            if (typeof triggerHaptic === 'function') triggerHaptic([12, 30, 12]);
+            sqA.innerHTML = htmlA;
+            sqB.innerHTML = htmlB;
+
+            const rA = Math.floor(idxA / width), cA = idxA % width;
+            const rB = Math.floor(idxB / width), cB = idxB % width;
+            const cellSize = sqA.getBoundingClientRect().width || 45;
+            const dx = (cB - cA) * cellSize;
+            const dy = (rB - rA) * cellSize;
+
+            gameState = 'BUSY';
+            activeProcesses++;
+
+            sqA.style.transition = 'none';
+            sqB.style.transition = 'none';
+            sqA.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+            sqB.style.transform = `translate3d(${-dx}px, ${-dy}px, 0)`;
+            void grid.offsetWidth;
+
+            sqA.classList.add('snap-back', 'wrong-swap');
+            sqB.classList.add('snap-back', 'wrong-swap');
+            sqA.style.transition = '';
+            sqB.style.transition = '';
+            sqA.style.transform = 'translate3d(0, 0, 0)';
+            sqB.style.transform = 'translate3d(0, 0, 0)';
+
+            setGameTimeout(() => {
+                sqA.classList.remove('snap-back', 'wrong-swap');
+                sqB.classList.remove('snap-back', 'wrong-swap');
+                sqA.style.transform = '';
+                sqB.style.transform = '';
+                activeProcesses--;
+                if (activeProcesses <= 0) {
+                    activeProcesses = 0;
+                    gameState = 'IDLE';
+                }
+            }, 240);
+        }
+    });
+}
 
 function handlePointerDown(e) {
     if (gameState === 'LOCKED') return;
@@ -132,13 +303,13 @@ function handlePointerUp(e) {
     if (!draggedSquare) return;
 
     draggedSquare.classList.remove('active-candy');
-    draggedSquare.releasePointerCapture(e.pointerId);
+    try { draggedSquare.releasePointerCapture(e.pointerId); } catch (err) {}
 
     let transformStr = draggedSquare.style.transform;
     let draggedFarEnough = false;
 
     let currentCellSize = draggedSquare.getBoundingClientRect().width;
-    let dragThreshold = currentCellSize / 2;
+    let dragThreshold = currentCellSize * 0.42;
 
     if (transformStr) {
         let matches = transformStr.match(/translate\(([-\d.]+)px, ([-\d.]+)px\)/);
@@ -156,9 +327,10 @@ function handlePointerUp(e) {
     let isDraggedColorBomb = draggedHTML.includes('power-bg-colorbomb');
     let isDraggedPowerup = isDraggedHoriz || isDraggedVert || isDraggedBomb || isDraggedColorBomb;
 
-    // 1. HA NEM HÚZTA ELÉG MESSZE (Csak rákattintott)
+    // 1. HA NEM HÚZTA ELÉG MESSZE (Kattintás: powerup aktiválás vagy kétlépéses tap-to-swap)
     if (!draggedFarEnough) {
-        if (isDraggedPowerup) {
+        if (isDraggedPowerup && !dragDirection) {
+            clearSelectedSquare();
             resetTransforms();
             deductMove();
             let type = isDraggedColorBomb ? 'colorbomb' : (isDraggedBomb ? 'bomb' : (isDraggedHoriz ? 'horiz' : 'vert'));
@@ -167,149 +339,78 @@ function handlePointerUp(e) {
             clearDragVars();
             return;
         }
-	// --- JAVÍTÁS: Ha FreeSwap volt aktív, de nem húzott, akkor deaktiváljuk! ---
-        else if (activeBooster === 'freeSwap') {
+
+        if (!dragDirection && activeBooster !== 'freeSwap') {
+            const clickedSq = draggedSquare;
+            resetTransforms();
+            clearDragVars();
+
+            if (!selectedSquare) {
+                selectedSquare = clickedSq;
+                selectedSquare.classList.add('candy-selected');
+                if (typeof playSound === 'function') playSound('tap');
+                if (typeof triggerHaptic === 'function') triggerHaptic(6);
+                return;
+            } else if (selectedSquare === clickedSq) {
+                clearSelectedSquare();
+                return;
+            } else if (areAdjacent(parseInt(selectedSquare.id), parseInt(clickedSq.id))) {
+                const firstSq = selectedSquare;
+                clearSelectedSquare();
+                executeAttemptedSwap(firstSq, clickedSq);
+                return;
+            } else {
+                clearSelectedSquare();
+                selectedSquare = clickedSq;
+                selectedSquare.classList.add('candy-selected');
+                if (typeof playSound === 'function') playSound('tap');
+                return;
+            }
+        }
+
+        if (activeBooster === 'freeSwap') {
             cancelBooster();
-            isNextSwapFree = false; // Kikapcsoljuk az ingyenességet is
+            isNextSwapFree = false;
         }
     }
 
     // 2. HA ELÉG MESSZE HÚZTA ÉS VAN CÉLPONT
     if (draggedFarEnough && targetSquare) {
-        let targetHTML = targetSquare.innerHTML;
-        let isTargetHoriz = targetHTML.includes('power-bg-h');
-        let isTargetVert = targetHTML.includes('power-bg-v');
-        let isTargetBomb = targetHTML.includes('power-bg-bomb');
-        let isTargetColorBomb = targetHTML.includes('power-bg-colorbomb');
-        let isTargetPowerup = isTargetHoriz || isTargetVert || isTargetBomb || isTargetColorBomb;
-
-        let draggedType = isDraggedColorBomb ? 'colorbomb' : (isDraggedBomb ? 'bomb' : (isDraggedHoriz ? 'horiz' : 'vert'));
-        let targetType = isTargetColorBomb ? 'colorbomb' : (isTargetBomb ? 'bomb' : (isTargetHoriz ? 'horiz' : 'vert'));
-
-        // A: POWERUP KOMBÓ (Mindkettő az)
-        if (isDraggedPowerup && isTargetPowerup) {
-            resetTransforms();
-            deductMove();
-
-	    if (activeBooster === 'freeSwap') {
-                executeBoosterEffect(parseInt(targetSquare.id));
-            }
-
-            lastSwapped = [parseInt(draggedSquare.id), parseInt(targetSquare.id)];
-
-            damageLayer(lastSwapped[0]); 
-            damageLayer(lastSwapped[1]);
-
-            draggedSquare.innerHTML = ''; 
-            targetSquare.innerHTML = ''; 
-
-            triggerCombo(parseInt(targetSquare.id), draggedType, targetType);
-            if (typeof movesDisplay !== 'undefined') movesDisplay.innerHTML = movesLeft;
-            
-            clearDragVars();
-            return;
-        } 
-        // B: SZIMPLA POWERUP AKTIVÁLÁS (Csak az egyik az)
-        else if (isDraggedPowerup || isTargetPowerup) {
-            resetTransforms();
-            deductMove();
-
-	    if (activeBooster === 'freeSwap') {
-                executeBoosterEffect(parseInt(targetSquare.id));
-            }
-
-            draggedSquare.innerHTML = targetHTML;
-            targetSquare.innerHTML = draggedHTML;
-            
-            if (isDraggedColorBomb) triggerExplosion(parseInt(targetSquare.id), 'colorbomb', targetHTML);
-            else if (isDraggedPowerup) triggerExplosion(parseInt(targetSquare.id), draggedType);
-            
-            if (isTargetColorBomb) triggerExplosion(parseInt(draggedSquare.id), 'colorbomb', draggedHTML);
-            else if (isTargetPowerup) triggerExplosion(parseInt(draggedSquare.id), targetType);
-
-            if (typeof movesDisplay !== 'undefined') movesDisplay.innerHTML = movesLeft;
-            
-            clearDragVars();
-            return;
-        }
-
-        // C: NORMÁL CUKORKA CSERE
-        draggedSquare.innerHTML = targetHTML;
-        targetSquare.innerHTML = draggedHTML;
-
-        let draggedIdx = parseInt(draggedSquare.id);
-        let targetIdx = parseInt(targetSquare.id);
-
-        // ÚJ: Csak ezt a két helyet nézzük meg!
-        if (isSquareInMatch(draggedIdx) || isSquareInMatch(targetIdx) || isNextSwapFree) {
-            lastSwapped = [draggedIdx, targetIdx];
-            resetTransforms();
-            deductMove();
-
-	    if (activeBooster === 'freeSwap') {
-                executeBoosterEffect(draggedIdx); 
-            }
-
-            if (typeof movesDisplay !== 'undefined') movesDisplay.innerHTML = movesLeft;
-            
-            clearDragVars();
-            checkMatches();
-        } else {
-            // VISSZAPATTANÁS (Érvénytelen csere)
-            draggedSquare.innerHTML = draggedHTML;
-            targetSquare.innerHTML = targetHTML;
-            
-            gameState = 'BUSY';
-            activeProcesses++;
-
-            draggedSquare.classList.add('snap-back');
-            targetSquare.classList.add('snap-back');
-            draggedSquare.style.transform = 'translate(0px, 0px)';
-            targetSquare.style.transform = 'translate(0px, 0px)';
-
-            setGameTimeout(() => {
-                draggedSquare.classList.remove('snap-back');
-                targetSquare.classList.remove('snap-back');
-                resetTransforms();
-                
-                activeProcesses--;
-                if (activeProcesses <= 0) {
-                    activeProcesses = 0;
-                    gameState = 'IDLE';
-                }
-                
-                clearDragVars();
-            }, 200); 
-        }
-    } else {
-        // HA NEM VOLT ÉRVÉNYES HÚZÁS, VISSZAPATTAN
-        gameState = 'BUSY';
-        activeProcesses++;
-
-        draggedSquare.classList.add('snap-back');
-        if (targetSquare) targetSquare.classList.add('snap-back');
-        draggedSquare.style.transform = 'translate(0px, 0px)';
-        if (targetSquare) targetSquare.style.transform = 'translate(0px, 0px)';
-
-	if (activeBooster === 'freeSwap') {
-            cancelBooster();
-            isNextSwapFree = false; 
-        }
-        
-        setGameTimeout(() => {
-            if (draggedSquare) draggedSquare.classList.remove('snap-back');
-            if (targetSquare) targetSquare.classList.remove('snap-back');
-            resetTransforms();
-            
-            activeProcesses--;
-            if (activeProcesses <= 0) {
-                activeProcesses = 0;
-                gameState = 'IDLE';
-            }
-            
-            clearDragVars();
-        }, 200);
+        clearSelectedSquare();
+        const sqA = draggedSquare;
+        const sqB = targetSquare;
+        clearDragVars();
+        executeAttemptedSwap(sqA, sqB);
+        return;
     }
+
+    // 3. HA NEM VOLT ÉRVÉNYES HÚZÁS, VISSZAPATTAN
+    gameState = 'BUSY';
+    activeProcesses++;
+
+    draggedSquare.classList.add('snap-back');
+    if (targetSquare) targetSquare.classList.add('snap-back');
+    draggedSquare.style.transform = 'translate(0px, 0px)';
+    if (targetSquare) targetSquare.style.transform = 'translate(0px, 0px)';
+
+    if (activeBooster === 'freeSwap') {
+        cancelBooster();
+        isNextSwapFree = false;
+    }
+
+    setGameTimeout(() => {
+        if (draggedSquare) draggedSquare.classList.remove('snap-back');
+        if (targetSquare) targetSquare.classList.remove('snap-back');
+        resetTransforms();
+
+        activeProcesses--;
+        if (activeProcesses <= 0) {
+            activeProcesses = 0;
+            gameState = 'IDLE';
+        }
+
+        clearDragVars();
+    }, 200);
 }
 
     function resetTransforms() {
@@ -328,20 +429,20 @@ function checkIfValidMatch() {
         for (let r = 0; r < 8; r++) {
             for (let c = 0; c < 6; c++) {
                 let i = r * width + c;
-                let emoji = squares[i].innerHTML;
-                if (emoji === '' || emoji.includes('power-bg-h') || emoji.includes('power-bg-v') || emoji.includes('power-bg-bomb')) continue;
+                let candy = getCandyType(squares[i]);
+                if (!candy) continue;
                 let matchLength = 1;
-                while (c + matchLength < 8 && squares[i + matchLength].innerHTML === emoji) matchLength++;
+                while (c + matchLength < 8 && getCandyType(squares[i + matchLength]) === candy) matchLength++;
                 if (matchLength >= 3) return true;
             }
         }
         for (let c = 0; c < 8; c++) {
             for (let r = 0; r < 6; r++) {
                 let i = r * width + c;
-                let emoji = squares[i].innerHTML;
-                if (emoji === '' || emoji.includes('power-bg-h') || emoji.includes('power-bg-v') || emoji.includes('power-bg-bomb')) continue;
+                let candy = getCandyType(squares[i]);
+                if (!candy) continue;
                 let matchLength = 1;
-                while (r + matchLength < 8 && squares[i + matchLength * width].innerHTML === emoji) matchLength++;
+                while (r + matchLength < 8 && getCandyType(squares[i + matchLength * width]) === candy) matchLength++;
                 if (matchLength >= 3) return true;
             }
         }
@@ -355,9 +456,9 @@ function checkIfValidMatch() {
     }
 
 function isSquareInMatch(idx) {
-    let emoji = squares[idx].innerHTML;
+    let candy = getCandyType(squares[idx]);
     // Ha üres vagy powerup, az nem számít normál match-nek
-    if (emoji === '' || emoji.includes('power-bg-') || squares[idx].classList.contains('wall')) return false;
+    if (!candy) return false;
 
     let r = Math.floor(idx / width);
     let c = idx % width;
@@ -366,13 +467,13 @@ function isSquareInMatch(idx) {
     let hCount = 1;
     // Megszámoljuk hány azonos van balra
     let checkC = c - 1;
-    while (checkC >= 0 && squares[r * width + checkC].innerHTML === emoji) {
+    while (checkC >= 0 && getCandyType(squares[r * width + checkC]) === candy) {
         hCount++;
         checkC--;
     }
     // Megszámoljuk hány azonos van jobbra
     checkC = c + 1;
-    while (checkC < width && squares[r * width + checkC].innerHTML === emoji) {
+    while (checkC < width && getCandyType(squares[r * width + checkC]) === candy) {
         hCount++;
         checkC++;
     }
@@ -382,13 +483,13 @@ function isSquareInMatch(idx) {
     let vCount = 1;
     // Megszámoljuk hány azonos van fel
     let checkR = r - 1;
-    while (checkR >= 0 && squares[checkR * width + c].innerHTML === emoji) {
+    while (checkR >= 0 && getCandyType(squares[checkR * width + c]) === candy) {
         vCount++;
         checkR--;
     }
     // Megszámoljuk hány azonos van le
     checkR = r + 1;
-    while (checkR < 8 && squares[checkR * width + c].innerHTML === emoji) {
+    while (checkR < 8 && getCandyType(squares[checkR * width + c]) === candy) {
         vCount++;
         checkR++;
     }

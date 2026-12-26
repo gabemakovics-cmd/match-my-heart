@@ -48,14 +48,36 @@ const winScreen = document.getElementById('win-screen');
 
 const gameOverScreen = document.getElementById('game-over-screen');
 
+const UI_ICONS = {
+    ice: 'assets/icons/ice.png',
+    wall: 'assets/icons/wall.png',
+    rocket: 'assets/icons/rocket.png',
+    bomb: 'assets/icons/bomb.png',
+    colorbomb: 'assets/icons/colorbomb.png',
+    hammer: 'assets/icons/hammer.png',
+    rowClear: 'assets/icons/rowclear.png',
+    colClear: 'assets/icons/colclear.png',
+    freeSwap: 'assets/icons/freeswap.png',
+    shuffle: 'assets/icons/shuffle.png',
+    lifeHeart: 'assets/icons/life-heart.png',
+    star: 'assets/icons/star.png'
+};
+
+function renderIconImg(iconKey, extraClass = '', alt = '') {
+    const src = UI_ICONS[iconKey];
+    if (!src) return '';
+    const cls = extraClass ? `ui-icon-img ${extraClass}` : 'ui-icon-img';
+    return `<img class="${cls}" src="${src}" alt="${alt}" draggable="false">`;
+}
+
 // A játék tippjeinek adatbázisa
 const loadingTips = [
-    { icon: "🚀", title: "Rakéta", text: "Húzz össze 4 cukorkát egy vonalban a létrehozásához!" },
-    { icon: "💣", title: "Bomba", text: "Húzz össze 5 cukorkát L vagy T alakban egy hatalmas robbanásért!" },
-    { icon: "💎", title: "Gyémántszív", text: "5 cukorka egy egyenes sorban? Tiéd a legerősebb fegyver!" },
-    { icon: "🔨", title: "Kalapács", text: "Egyetlen ütéssel zúzz szét bármit!" },
-    { icon: "🧊", title: "Üveg", text: "Pukkassz ki rajta cukorkákat, hogy megtörd az üveget!" },
-    { icon: "🌀", title: "Keverés", text: "Nincs megfelelő lépés? Használd a keverést, hogy új esélyt kapj!" }
+    { icon: renderIconImg('rocket', 'tip-icon-img', 'Rakéta'), title: "Rakéta", text: "Húzz össze 4 cukorkát egy vonalban a létrehozásához!" },
+    { icon: renderIconImg('bomb', 'tip-icon-img', 'Bomba'), title: "Bomba", text: "Húzz össze 5 cukorkát L vagy T alakban egy hatalmas robbanásért!" },
+    { icon: renderIconImg('colorbomb', 'tip-icon-img', 'Gyémántszív'), title: "Gyémántszív", text: "5 cukorka egy egyenes sorban? Tiéd a legerősebb fegyver!" },
+    { icon: renderIconImg('hammer', 'tip-icon-img', 'Kalapács'), title: "Kalapács", text: "Egyetlen ütéssel zúzz szét bármit!" },
+    { icon: renderIconImg('ice', 'tip-icon-img', 'Üveg'), title: "Üveg", text: "Pukkassz ki rajta cukorkákat, hogy megtörd az üveget!" },
+    { icon: renderIconImg('shuffle', 'tip-icon-img', 'Keverés'), title: "Keverés", text: "Nincs megfelelő lépés? Használd a keverést, hogy új esélyt kapj!" }
 ];
 
 // --- GOMBOK ---
@@ -91,13 +113,95 @@ let gameState = 'IDLE'; // Lehetséges értékek: IDLE, BUSY, LOCKED
 let activeProcesses = 0; // Számláló: hány dolog történik egyszerre
 let currentPhotoIndex = 0;
 
-const candyEmojis = ['🩷', '🩵', '💛', '💚', '🧡', '❤️', '💙', '🖤', '💜', '🩶', '🤍'];
+const CANDY_SPRITES = {
+    pink: 'assets/hearts/heart-pink.png',
+    blue: 'assets/hearts/heart-blue.png',
+    yellow: 'assets/hearts/heart-yellow.png',
+    green: 'assets/hearts/heart-green.png',
+    orange: 'assets/hearts/heart-orange.png',
+    purple: 'assets/hearts/heart-purple.png',
+    red: 'assets/hearts/heart-red.png',
+    pearl: 'assets/hearts/heart-pearl.png'
+};
+
+const LEGACY_EMOJI_TO_CANDY = {
+    '🩷': 'pink',
+    '🩵': 'blue',
+    '💙': 'blue',
+    '💛': 'yellow',
+    '💚': 'green',
+    '🧡': 'orange',
+    '💜': 'purple',
+    '❤️': 'red',
+    '🤍': 'pearl',
+    '🩶': 'pearl',
+    '🖤': 'purple'
+};
+
+const candyColors = ['pink', 'blue', 'yellow', 'green', 'orange', 'purple', 'red', 'pearl'];
+const candyEmojis = candyColors;
 const wallEmoji = '🧱';
 
-const powerHorizHTML = '<div class="power-bg-h"><span class="rocket-icon-h">🚀</span></div>';
-const powerVertHTML = '<div class="power-bg-v"><span class="rocket-icon-v">🚀</span></div>';
-const powerBombHTML = '<div class="power-bg-bomb"><span class="bomb-icon">💣</span></div>';
-const powerColorBombHTML = '<div class="power-bg-colorbomb"><span class="colorbomb-icon">💎</span></div>';
+function normalizeCandyId(idOrEmoji) {
+    if (!idOrEmoji) return null;
+    if (CANDY_SPRITES[idOrEmoji]) return idOrEmoji;
+    return LEGACY_EMOJI_TO_CANDY[idOrEmoji] || null;
+}
+
+function renderCandyHTML(candyId) {
+    const normalized = normalizeCandyId(candyId);
+    if (!normalized) return '';
+    return `<img class="candy-img" src="${CANDY_SPRITES[normalized]}" data-candy="${normalized}" alt="" draggable="false">`;
+}
+
+function isPowerupHTML(html) {
+    return typeof html === 'string' && html.includes('power-bg-');
+}
+
+function getCandyType(squareOrHtml) {
+    if (!squareOrHtml) return null;
+    if (typeof squareOrHtml !== 'string') {
+        if (squareOrHtml.classList && squareOrHtml.classList.contains('wall')) return null;
+        const img = squareOrHtml.querySelector ? squareOrHtml.querySelector('.candy-img') : null;
+        if (img && img.dataset && img.dataset.candy) {
+            return normalizeCandyId(img.dataset.candy);
+        }
+        squareOrHtml = squareOrHtml.innerHTML || '';
+    }
+    if (!squareOrHtml || isPowerupHTML(squareOrHtml) || squareOrHtml === wallEmoji) return null;
+    const match = squareOrHtml.match(/data-candy="([^"]+)"/);
+    if (match) return normalizeCandyId(match[1]);
+    return normalizeCandyId(squareOrHtml.trim());
+}
+
+function renderGoalIconHTML(goal, extraClass = '') {
+    if (goal.type === 'glass') return renderIconImg('ice', `goal-heart-img ${extraClass}`.trim(), 'Jég');
+    if (goal.type === 'wall') return renderIconImg('wall', `goal-heart-img ${extraClass}`.trim(), 'Fal');
+    if (goal.type === 'collect') {
+        const candyId = normalizeCandyId(goal.target);
+        if (candyId) {
+            const cls = extraClass ? `goal-heart-img ${extraClass}` : 'goal-heart-img';
+            return `<img class="${cls}" src="${CANDY_SPRITES[candyId]}" alt="${candyId}" draggable="false">`;
+        }
+        return goal.target;
+    }
+    return '';
+}
+
+const powerHorizHTML = '<div class="power-bg-h"><img class="power-img rocket-icon-h" src="assets/icons/rocket.png" alt="Rakéta" draggable="false"></div>';
+const powerVertHTML = '<div class="power-bg-v"><img class="power-img rocket-icon-v" src="assets/icons/rocket.png" alt="Rakéta" draggable="false"></div>';
+const powerBombHTML = '<div class="power-bg-bomb"><img class="power-img bomb-icon" src="assets/icons/bomb.png" alt="Bomba" draggable="false"></div>';
+const powerColorBombHTML = '<div class="power-bg-colorbomb"><img class="power-img colorbomb-icon" src="assets/icons/colorbomb.png" alt="Gyémántszív" draggable="false"></div>';
+
+function upgradeSavedTileHTML(html) {
+    if (typeof html !== 'string') return '';
+    if (html.includes('power-bg-h')) return powerHorizHTML;
+    if (html.includes('power-bg-v')) return powerVertHTML;
+    if (html.includes('power-bg-bomb')) return powerBombHTML;
+    if (html.includes('power-bg-colorbomb')) return powerColorBombHTML;
+    const candyId = normalizeCandyId(html.trim());
+    return candyId ? renderCandyHTML(candyId) : html;
+}
 
 // --- MENTÉSI RENDSZER ---
 let unlockedLevel = parseInt(localStorage.getItem('LevelProgress')) || 1;
@@ -197,13 +301,127 @@ document.querySelectorAll('.shop-tab').forEach(tab => {
     };
 });
 
+// --- NATÍV APP VISSZAJELZÉS (Haptika + Könnyű Web Audio SFX) ---
+let _audioCtx = null;
+function getAudioContext() {
+    if (_audioCtx) return _audioCtx;
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return null;
+    try {
+        _audioCtx = new Ctx();
+    } catch (e) {
+        return null;
+    }
+    return _audioCtx;
+}
+
+function unlockAudio() {
+    const ctx = getAudioContext();
+    if (ctx && ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+    }
+}
+document.addEventListener('pointerdown', unlockAudio, { once: true, passive: true });
+
+function triggerHaptic(ms = 10) {
+    try {
+        if (navigator && typeof navigator.vibrate === 'function') {
+            navigator.vibrate(ms);
+        }
+    } catch (e) {}
+}
+
+function playSound(type, comboStep = 0) {
+    try {
+        const ctx = getAudioContext();
+        if (!ctx) return;
+        if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+
+        const now = ctx.currentTime;
+        const playTone = (freq, endFreq, dur, gainPeak, oscType = 'sine', delay = 0) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = oscType;
+            osc.frequency.setValueAtTime(freq, now + delay);
+            if (endFreq && endFreq !== freq) {
+                osc.frequency.exponentialRampToValueAtTime(endFreq, now + delay + dur);
+            }
+            gain.gain.setValueAtTime(0.0001, now + delay);
+            gain.gain.linearRampToValueAtTime(gainPeak, now + delay + 0.012);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + delay + dur);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + delay);
+            osc.stop(now + delay + dur + 0.02);
+        };
+
+        if (type === 'tap') {
+            playTone(540, 420, 0.055, 0.04, 'triangle');
+        } else if (type === 'swap') {
+            playTone(320, 520, 0.09, 0.05, 'sine');
+        } else if (type === 'invalid') {
+            playTone(210, 140, 0.14, 0.06, 'triangle');
+        } else if (type === 'match') {
+            const semitone = Math.min(comboStep, 8);
+            const base = 440 * Math.pow(2, semitone / 12);
+            playTone(base, base * 1.25, 0.11, 0.07, 'sine');
+        } else if (type === 'powerup') {
+            playTone(523.25, 783.99, 0.18, 0.08, 'triangle');
+            playTone(659.25, 1046.5, 0.2, 0.06, 'sine', 0.04);
+        } else if (type === 'buy') {
+            playTone(659.25, 659.25, 0.09, 0.06, 'sine');
+            playTone(987.77, 987.77, 0.16, 0.07, 'sine', 0.06);
+        } else if (type === 'win') {
+            [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+                playTone(f, f, 0.24, 0.07, 'triangle', i * 0.08);
+            });
+        }
+    } catch (e) {}
+}
+
+function openOverlay(el) {
+    if (!el) return;
+    clearTimeout(el._closeTimer);
+    el.classList.remove('hidden', 'overlay-closing');
+    el.classList.add('overlay-entering');
+    clearTimeout(el._enterTimer);
+    el._enterTimer = setTimeout(() => {
+        el.classList.remove('overlay-entering');
+    }, 340);
+}
+
+function closeOverlay(el, onClosed) {
+    if (!el || el.classList.contains('hidden')) {
+        if (onClosed) onClosed();
+        return;
+    }
+    clearTimeout(el._closeTimer);
+    el.classList.remove('overlay-entering');
+    el.classList.add('overlay-closing');
+    el._closeTimer = setTimeout(() => {
+        el.classList.add('hidden');
+        el.classList.remove('overlay-closing');
+        if (onClosed) onClosed();
+    }, 200);
+}
+
 function openShop() {
-    document.getElementById('shop-overlay').classList.remove('hidden');
+    playSound('tap');
+    triggerHaptic(8);
+    openOverlay(document.getElementById('shop-overlay'));
     updateShopUI(); // Frissítjük az árakat és gombokat
 }
 
 function closeShop() {
-    document.getElementById('shop-overlay').classList.add('hidden');
+    playSound('tap');
+    closeOverlay(document.getElementById('shop-overlay'));
+}
+
+const shopOverlayEl = document.getElementById('shop-overlay');
+if (shopOverlayEl) {
+    shopOverlayEl.addEventListener('click', (e) => {
+        if (e.target === shopOverlayEl) closeShop();
+    });
 }
 
 const btnOpenShop = document.getElementById('btn-open-shop');
@@ -308,7 +526,7 @@ const levelsConfig = [
         ],
         walls: [27, 28, 35, 36], // 4 kristályfal a pálya közepén
         goals: [
-	    { type: 'collect', target: '🩷', amount: 20 }, // 20 db rózsaszín szív
+	    { type: 'collect', target: 'pink', amount: 20 }, // 20 db rózsaszín szív
             { type: 'wall' } // Cél: Falak lerombolása
         ]
     },
@@ -330,7 +548,7 @@ const levelsConfig = [
         ],
         walls: [],
         goals: [
-            { type: 'collect', target: '🩷', amount: 20 }, // 20 db rózsaszín szív
+            { type: 'collect', target: 'pink', amount: 20 }, // 20 db rózsaszín szív
             { type: 'glass' } // És a keretként szolgáló üveg eltüntetése
         ]
     },
@@ -352,8 +570,8 @@ const levelsConfig = [
         ],
         walls: [18, 21, 42, 45], // Elszórt falak
         goals: [
-            { type: 'collect', target: '🩵', amount: 15 },
-            { type: 'collect', target: '💛', amount: 15 },
+            { type: 'collect', target: 'blue', amount: 15 },
+            { type: 'collect', target: 'yellow', amount: 15 },
             { type: 'wall' }
         ]
     },
@@ -397,7 +615,7 @@ const levelsConfig = [
         ], // Sakktábla minta
         walls: [],
         goals: [
-            { type: 'collect', target: '💚', amount: 30 },
+            { type: 'collect', target: 'green', amount: 30 },
             { type: 'glass' }
         ]
     },
@@ -421,7 +639,7 @@ const levelsConfig = [
         goals: [
             { type: 'glass' },
             { type: 'wall' },
-            { type: 'collect', target: '🩷', amount: 25 }
+            { type: 'collect', target: 'pink', amount: 25 }
         ]
     },
     {
@@ -444,8 +662,8 @@ const levelsConfig = [
         goals: [
             { type: 'glass' },
             { type: 'wall' },
-            { type: 'collect', target: '🩷', amount: 40 }, // Sok rózsaszín szívet kell gyűjteni
-            { type: 'collect', target: '🩵', amount: 20 }
+            { type: 'collect', target: 'pink', amount: 40 }, // Sok rózsaszín szívet kell gyűjteni
+            { type: 'collect', target: 'blue', amount: 20 }
         ]
     },
     {
@@ -471,7 +689,7 @@ const levelsConfig = [
         goals: [
             { type: 'glass' },
             { type: 'wall' },
-            { type: 'collect', target: '💛', amount: 40 }
+            { type: 'collect', target: 'yellow', amount: 40 }
         ]
     },
     {
@@ -497,8 +715,8 @@ const levelsConfig = [
         goals: [
             { type: 'glass' },
             { type: 'wall' },
-            { type: 'collect', target: '🩷', amount: 50 },
-            { type: 'collect', target: '💚', amount: 25 }
+            { type: 'collect', target: 'pink', amount: 50 },
+            { type: 'collect', target: 'green', amount: 25 }
         ]
      }
 

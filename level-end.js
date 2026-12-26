@@ -77,7 +77,8 @@ function checkGameOver() {
             saveProgress(); // Azonnal mentünk
         }
 
-        gameOverScreen.classList.remove('hidden');
+        if (typeof openOverlay === 'function') openOverlay(gameOverScreen);
+        else gameOverScreen.classList.remove('hidden');
     }
 }
 
@@ -200,22 +201,22 @@ function convertMovesToRockets() {
             if (movesEl && targetSq && typeof effectsLayer !== 'undefined') {
                 let startRect = movesEl.getBoundingClientRect();
                 let endRect = targetSq.getBoundingClientRect();
-                
+                let dx = endRect.left - startRect.left;
+                let dy = endRect.top - startRect.top;
+
                 let flyer = document.createElement('div');
-                flyer.innerHTML = '✨'; // Vagy '⚡'
+                flyer.innerHTML = renderIconImg('star', 'move-flyer-star-img', '');
                 flyer.className = 'move-to-rocket-flyer';
                 flyer.style.position = 'absolute';
                 flyer.style.left = startRect.left + 'px';
                 flyer.style.top = startRect.top + 'px';
-                
+                flyer.style.transform = 'translate3d(0, 0, 0) scale(1) rotate(0deg)';
+
                 effectsLayer.appendChild(flyer);
-                
-                // 1. Indítjuk a repülést a cél felé
-                setTimeout(() => {
-                    flyer.style.left = endRect.left + 'px';
-                    flyer.style.top = endRect.top + 'px';
-                    flyer.style.transform = 'scale(1.5) rotate(180deg)';
-                }, 20);
+
+                requestAnimationFrame(() => {
+                    flyer.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(1.5) rotate(180deg)`;
+                });
                 
                 // 2. Amikor odaér (0.3s múlva), becsapódik és rakéta lesz belőle
                 setTimeout(() => {
@@ -344,13 +345,18 @@ if (skipOverlay) {
 
 function triggerWinScreen() {
     localStorage.removeItem('activeMatchState');
-    
-    // 1. Képernyő megjelenítése
-    if (typeof showScreen === 'function') {
+
+    // 1. Képernyő megjelenítése (a háttérben látszik az élesített pálya elmosva)
+    if (typeof openOverlay === 'function') {
+        openOverlay(winScreen);
+    } else if (typeof showScreen === 'function') {
         showScreen(winScreen);
     } else {
         winScreen.classList.remove('hidden');
     }
+
+    if (typeof playSound === 'function') playSound('win');
+    if (typeof triggerHaptic === 'function') triggerHaptic([15, 40, 20]);
 
     // 2. Kép frissítése a levelsConfig alapján
     const winImg = document.getElementById('win-image');
@@ -362,88 +368,94 @@ function triggerWinScreen() {
     // 3. Gombok és Üzenet ellenőrzése
     const winMessage = document.getElementById('win-message');
     const nextBtn = document.getElementById('next-level-btn');
-    
+
     if (currentLevel < levelsConfig.length) {
         if (nextBtn) {
             nextBtn.classList.remove('hidden');
             nextBtn.onclick = () => {
-                // Elrejtjük a győzelmi ablakot
-                winScreen.classList.add('hidden'); 
-                
-		const nextLvl = currentLevel + 1;
-		if (typeof selectedLevelToPlay !== 'undefined') {
-        		selectedLevelToPlay = nextLvl;
-    		}
+                if (typeof playSound === 'function') playSound('tap');
+                const nextLvl = currentLevel + 1;
+                if (typeof selectedLevelToPlay !== 'undefined') {
+                    selectedLevelToPlay = nextLvl;
+                }
 
-                // --- ÚJ: Nem startLevel-t hívunk, hanem a bemutató animációt ---
-                // Mivel hearts ellenőrzést a play gombnál is teszünk, itt is érdemes, 
-                // de mivel épp most nyert, feltételezzük, hogy van szíve (vagy ingyen mehet tovább)
-                if (typeof hearts !== 'undefined' && hearts > 0) {
-                    triggerPreLevelSplash(currentLevel + 1);
-                } else {
-                    // Ha véletlen elfogyott volna a szív (ritka eset nyerésnél)
-                    transitionToMainMenu();
+                const goNext = () => {
+                    if (typeof hearts !== 'undefined' && hearts > 0) {
+                        triggerPreLevelSplash(currentLevel + 1);
+                    } else {
+                        transitionToMainMenu();
+                    }
+                };
+
+                if (typeof closeOverlay === 'function') closeOverlay(winScreen, goNext);
+                else {
+                    winScreen.classList.add('hidden');
+                    goNext();
                 }
             };
         }
         if (winMessage) winMessage.innerHTML = "Ügyes vagy!";
     } else {
         if (nextBtn) nextBtn.classList.add('hidden');
-        if (winMessage) winMessage.innerHTML = "Minden pályát teljesítettél! ❤️";
+        if (winMessage) winMessage.innerHTML = `Minden pályát teljesítettél! ${renderIconImg('lifeHeart', 'inline-heart-img', '')}`;
     }
 
-// --- 4. PONTSZÁM PÖRGÉSE ÉS CSILLAGOK FOKOZATOS TÖLTÉSE ---
-    const scoreDisplay = document.getElementById('win-score-display');
-    
+    // --- 4. PONTSZÁM PÖRGÉSE ÉS CSILLAGOK FOKOZATOS TÖLTÉSE (60/120 FPS requestAnimationFrame) ---
+    const winScoreDisplay = document.getElementById('win-score-display');
+
     const s1Wrap = document.getElementById('win-star-wrap-1');
     const s2Wrap = document.getElementById('win-star-wrap-2');
     const s3Wrap = document.getElementById('win-star-wrap-3');
-    
+
     const s1Fill = document.getElementById('win-star-fill-1');
     const s2Fill = document.getElementById('win-star-fill-2');
     const s3Fill = document.getElementById('win-star-fill-3');
-    
-    // Alaphelyzet: 0%, pukkanások eltávolítása
-    if (scoreDisplay) scoreDisplay.innerHTML = '0';
+
+    if (winScoreDisplay) winScoreDisplay.innerHTML = '0';
     [s1Wrap, s2Wrap, s3Wrap].forEach(el => el && el.classList.remove('pop'));
     [s1Fill, s2Fill, s3Fill].forEach(el => el && (el.style.width = '0%'));
 
-    let currentCount = 0;
-    let finalScore = score; 
-    let duration = 1500; 
-    let intervalTime = 30;
-    let increment = Math.ceil(finalScore / (duration / intervalTime));
-
-    // Küszöbértékek a konfigurációból (biztonsági 1-esekkel, hogy ne osszunk nullával)
+    let finalScore = score;
+    let duration = 1200;
     let t1 = (config && config.starThresholds) ? config.starThresholds[0] : 1000;
     let t2 = (config && config.starThresholds) ? config.starThresholds[1] : 2000;
     let t3 = (config && config.starThresholds) ? config.starThresholds[2] : 3000;
 
     setTimeout(() => {
-        let counter = setInterval(() => {
-            currentCount += increment;
-            if (currentCount >= finalScore) {
-                currentCount = finalScore;
-                clearInterval(counter);
-            }
+        const startTime = performance.now();
+        function step(now) {
+            const elapsed = now - startTime;
+            const t = Math.min(1, elapsed / duration);
+            const eased = 1 - Math.pow(1 - t, 3);
+            const currentCount = Math.round(finalScore * eased);
 
-            if (scoreDisplay) scoreDisplay.innerHTML = currentCount;
+            if (winScoreDisplay) winScoreDisplay.innerHTML = currentCount;
 
-            // 1. Csillag töltése (0-tól T1-ig)
             let p1 = Math.min(100, Math.max(0, (currentCount / t1) * 100));
             if (s1Fill) s1Fill.style.width = p1 + '%';
-            if (p1 >= 100 && s1Wrap && !s1Wrap.classList.contains('pop')) s1Wrap.classList.add('pop');
+            if (p1 >= 100 && s1Wrap && !s1Wrap.classList.contains('pop')) {
+                s1Wrap.classList.add('pop');
+                if (typeof triggerHaptic === 'function') triggerHaptic(10);
+            }
 
-            // 2. Csillag töltése (T1-től T2-ig)
             let p2 = Math.min(100, Math.max(0, ((currentCount - t1) / (t2 - t1)) * 100));
             if (s2Fill) s2Fill.style.width = p2 + '%';
-            if (p2 >= 100 && s2Wrap && !s2Wrap.classList.contains('pop')) s2Wrap.classList.add('pop');
+            if (p2 >= 100 && s2Wrap && !s2Wrap.classList.contains('pop')) {
+                s2Wrap.classList.add('pop');
+                if (typeof triggerHaptic === 'function') triggerHaptic(12);
+            }
 
-            // 3. Csillag töltése (T2-től T3-ig)
             let p3 = Math.min(100, Math.max(0, ((currentCount - t2) / (t3 - t2)) * 100));
             if (s3Fill) s3Fill.style.width = p3 + '%';
-            if (p3 >= 100 && s3Wrap && !s3Wrap.classList.contains('pop')) s3Wrap.classList.add('pop');
+            if (p3 >= 100 && s3Wrap && !s3Wrap.classList.contains('pop')) {
+                s3Wrap.classList.add('pop');
+                if (typeof triggerHaptic === 'function') triggerHaptic(16);
+            }
 
-        }, intervalTime);
-    }, 400); 
+            if (t < 1) {
+                requestAnimationFrame(step);
+            }
+        }
+        requestAnimationFrame(step);
+    }, 260);
 }
